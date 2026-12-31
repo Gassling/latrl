@@ -93,13 +93,13 @@ export function SetupGuide({
 
         <h1 className="mt-2 font-display text-[clamp(1.6rem,2.8vw,2rem)] font-semibold leading-[1.18] tracking-[-0.03em] text-tm-text [text-wrap:balance]">
           {isBilling
-            ? 'Unlock Nano Banana, Neon & Carbon'
+            ? 'Add a paid plan for Nano Banana, Neon & Carbon'
             : 'One quick step before you start'}
         </h1>
 
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-tm-text-subtle">
           {isBilling
-            ? 'Photorealistic image generation (Nano Banana) and deeper reasoning models (Neon & Carbon) require a billing-enabled Gemini API key in your local .env file. Helium, Flash Lite, Build mode, and vector illustrations stay free.'
+            ? 'Photorealistic image generation (Nano Banana) and deeper reasoning models (Neon & Carbon) require a paid Gemini API plan on the key in your local .env file. Helium, Flash Lite, Build mode, and vector illustrations stay free.'
             : 'LATRL needs a Gemini API key saved in your local project folder to answer messages. Your key stays private on your computer and is never entered into the browser.'}
         </p>
 
@@ -113,7 +113,7 @@ export function SetupGuide({
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[14.5px] font-semibold text-tm-text">
                   {isBilling
-                    ? 'Enable billing on your API key in Google AI Studio'
+                    ? 'Upgrade your API key to a paid plan in Google AI Studio'
                     : 'Get a free Gemini API key'}
                 </h2>
                 <p className="mt-1 text-[13.5px] leading-relaxed text-tm-text-subtle">

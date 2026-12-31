@@ -806,7 +806,7 @@ async function executeImageGeneration(
     const cleanSvg = sanitizeSvgMarkup(rawSvg, aspectRatio);
     if (!cleanSvg) {
       throw new Error(
-        'Nano Banana requires a billing-enabled API key in Google AI Studio, and the vector fallback could not render this prompt.'
+        'Nano Banana requires a paid Gemini API plan in Google AI Studio, and the vector fallback could not render this prompt.'
       );
     }
 
@@ -819,7 +819,7 @@ async function executeImageGeneration(
       model: FALLBACK_TEXT_MODEL,
       usedFallback: true,
       fallbackReason:
-        'Nano Banana requires a billing-enabled API key on your local .env — generated a free-tier vector illustration instead.',
+        'Nano Banana requires a paid Gemini API plan on your local .env — generated a free-tier vector illustration instead.',
     };
   }
 }
@@ -1222,7 +1222,7 @@ async function startServer() {
       const isPaidModel = model === 'gemini-4-neon' || model === 'gemini-4-carbon';
       const friendlyMessage =
         isPaidModel && isPaidTierOrQuotaError(err)
-          ? `${model === 'gemini-4-neon' ? 'Neon' : 'Carbon'} requires a billing-enabled API key in your local .env (or switch to Helium / Flash Lite).`
+          ? `${model === 'gemini-4-neon' ? 'Neon' : 'Carbon'} requires a paid Gemini API plan on your local .env (or switch to Helium / Flash Lite).`
           : formatted.message;
       writeEvent({ type: 'error', message: friendlyMessage });
       if (!res.writableEnded) {

@@ -1511,13 +1511,13 @@ export default function App() {
                   >
                     <span>{mainError}</span>
                     <div className="flex items-center gap-3">
-                      {mainError.toLowerCase().includes('billing') && (
+                      {/billing|paid plan/i.test(mainError) && (
                         <button
                           type="button"
                           onClick={openBillingGuide}
                           className="text-xs font-semibold underline whitespace-nowrap"
                         >
-                          How to enable billing →
+                          Add paid plan →
                         </button>
                       )}
                       <button

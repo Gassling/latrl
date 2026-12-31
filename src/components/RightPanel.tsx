@@ -505,13 +505,15 @@ export function RightPanel({
                     >
                       <span>{threadError || summarizeError}</span>
                       {onOpenBillingGuide &&
-                        /billing/i.test(threadError || summarizeError || '') && (
+                        /billing|paid plan/i.test(
+                          threadError || summarizeError || ''
+                        ) && (
                           <button
                             type="button"
                             onClick={onOpenBillingGuide}
                             className="shrink-0 font-medium underline underline-offset-2 transition-opacity hover:opacity-80"
                           >
-                            How to enable billing →
+                            Add paid plan →
                           </button>
                         )}
                     </div>
@@ -746,7 +748,7 @@ export function RightPanel({
                         onClick={onOpenBillingGuide}
                         className="font-medium text-tm-accent-text hover:underline whitespace-nowrap"
                       >
-                        How to enable billing →
+                        Add paid plan →
                       </button>
                     </>
                   )}

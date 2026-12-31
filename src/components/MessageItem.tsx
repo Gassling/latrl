@@ -355,7 +355,7 @@ export function MessageItem({
                         onClick={onOpenBillingGuide}
                         className="font-medium text-tm-accent-text hover:underline whitespace-nowrap"
                       >
-                        How to enable billing →
+                        Add paid plan →
                       </button>
                     </>
                   )}
