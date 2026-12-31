@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,9 +61,40 @@ async function refreshWindowsIconCache() {
   }
 }
 
+function prepareVersionedWindowsIcon(sourceIcoPath) {
+  try {
+    const bytes = fs.readFileSync(sourceIcoPath);
+    const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+    const iconCacheDir = path.join(
+      process.env.LOCALAPPDATA || os.tmpdir(),
+      'LATRL',
+      'icons'
+    );
+    fs.mkdirSync(iconCacheDir, { recursive: true });
+    const targetName = `latrl-${hash}.ico`;
+    const targetPath = path.join(iconCacheDir, targetName);
+    if (!fs.existsSync(targetPath)) {
+      fs.writeFileSync(targetPath, bytes);
+    }
+    for (const file of fs.readdirSync(iconCacheDir)) {
+      if (file.startsWith('latrl-') && file.endsWith('.ico') && file !== targetName) {
+        try {
+          fs.unlinkSync(path.join(iconCacheDir, file));
+        } catch {
+          // Ignore locked icon file from previous session
+        }
+      }
+    }
+    return targetPath;
+  } catch {
+    return sourceIcoPath;
+  }
+}
+
 async function installWindowsApp() {
   const vbsPath = path.join(projectRoot, 'scripts', 'launch-latrl.vbs');
-  const icoPath = path.join(projectRoot, 'public', 'favicon.ico');
+  const rawIcoPath = path.join(projectRoot, 'public', 'favicon.ico');
+  const icoPath = prepareVersionedWindowsIcon(rawIcoPath);
   const wscriptExe = path.join(
     process.env.SystemRoot || 'C:\\Windows',
     'System32',
@@ -366,6 +398,38 @@ async function promptForEnvKeyIfMissing() {
   }
 }
 
+export async function stopStaleBackgroundServer() {
+  const pidPath = path.join(os.tmpdir(), 'latrl-server.pid');
+  if (fs.existsSync(pidPath)) {
+    try {
+      const pid = Number.parseInt(fs.readFileSync(pidPath, 'utf-8').trim(), 10);
+      if (Number.isFinite(pid) && pid > 0 && pid !== process.pid) {
+        process.kill(pid);
+      }
+      fs.unlinkSync(pidPath);
+    } catch {
+      // Process may already be stopped
+    }
+  }
+
+  if (process.platform === 'win32') {
+    try {
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq "node") { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }',
+        ],
+        { shell: false, windowsHide: true, timeout: 5000 }
+      );
+    } catch {
+      // Non-fatal
+    }
+  }
+}
+
 // Run as CLI when invoked directly via `npm run install-app`
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === __filename;
@@ -373,7 +437,8 @@ const isDirectRun =
 if (isDirectRun) {
   promptForEnvKeyIfMissing()
     .then(() => installDesktopApp())
-    .then((result) => {
+    .then(async (result) => {
+      await stopStaleBackgroundServer();
       console.log('');
       console.log(`✅ LATRL app icon installed to: ${result.locations.join(' and ')}`);
       console.log(`   ${result.hint}`);

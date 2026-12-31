@@ -128,7 +128,20 @@ try {
     throw 'Could not install the LATRL desktop icon.'
   }
 
-  Write-Step 'Launching LATRL...'
+  Write-Step 'Restarting LATRL with latest updates...'
+  try {
+    $conns = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
+    foreach ($c in $conns) {
+      $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+      if ($proc -and $proc.ProcessName -eq 'node') {
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+      }
+    }
+    Start-Sleep -Milliseconds 300
+  } catch {
+    # Non-fatal
+  }
+
   $sysRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' }
   $wscriptExe = Join-Path $sysRoot 'System32\wscript.exe'
   $vbsPath = Join-Path $InstallDir 'scripts\launch-latrl.vbs'

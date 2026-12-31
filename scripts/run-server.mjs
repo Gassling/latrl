@@ -9,6 +9,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 const logPath = path.join(os.tmpdir(), 'latrl-server.log');
 const exitPath = path.join(os.tmpdir(), 'latrl-server.exit');
+const pidPath = path.join(os.tmpdir(), 'latrl-server.pid');
 
 function getNewestMtimeMs(targetPath) {
   if (!fs.existsSync(targetPath)) return 0;
@@ -31,6 +32,7 @@ function hasFreshProdBuild() {
     path.join(projectRoot, 'index.html'),
     path.join(projectRoot, 'package.json'),
     path.join(projectRoot, 'vite.config.ts'),
+    path.join(projectRoot, 'public'),
     path.join(projectRoot, 'src'),
   ];
   for (const srcPath of sourcePaths) {
@@ -80,10 +82,19 @@ const child = spawn(process.execPath, [tsxCli, serverEntry], {
   stdio: ['ignore', logFd, logFd],
 });
 
+if (child.pid) {
+  try {
+    fs.writeFileSync(pidPath, String(child.pid), 'utf-8');
+  } catch {
+    // Ignore
+  }
+}
+
 child.on('error', (err) => {
   try {
     fs.appendFileSync(logPath, `\nFailed to spawn server: ${err.message}\n`);
     fs.writeFileSync(exitPath, '1', 'utf-8');
+    if (fs.existsSync(pidPath)) fs.unlinkSync(pidPath);
   } catch {
     // Ignore
   }
@@ -94,6 +105,7 @@ child.on('error', (err) => {
 child.on('exit', (code) => {
   try {
     fs.writeFileSync(exitPath, String(code ?? 1), 'utf-8');
+    if (fs.existsSync(pidPath)) fs.unlinkSync(pidPath);
   } catch {
     // Ignore
   }

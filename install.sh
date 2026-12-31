@@ -89,7 +89,15 @@ fi
 step "Building app and installing desktop icon..."
 node "$INSTALL_DIR/scripts/install-app.mjs" --no-prompt
 
-step "Launching LATRL..."
+step "Restarting LATRL with latest updates..."
+PID_FILE="${TMPDIR:-/tmp}/latrl-server.pid"
+if [ -f "$PID_FILE" ]; then
+  OLD_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
+  if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+    kill "$OLD_PID" 2>/dev/null || true
+    sleep 0.3
+  fi
+fi
 node "$INSTALL_DIR/scripts/desktop-launcher.mjs" >/dev/null 2>&1 &
 
 echo ""

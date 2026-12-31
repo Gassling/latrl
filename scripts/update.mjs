@@ -102,8 +102,9 @@ async function main() {
   }
 
   try {
-    const { installDesktopApp } = await import('./install-app.mjs');
+    const { installDesktopApp, stopStaleBackgroundServer } = await import('./install-app.mjs');
     await installDesktopApp({ skipBuild: true });
+    await stopStaleBackgroundServer();
   } catch {
     // Non-fatal on headless environments
   }
