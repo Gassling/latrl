@@ -65,6 +65,12 @@ interface ChatStreamBody {
   isThread?: boolean;
   buildMode?: boolean;
   activeArtifactCode?: string;
+  aspectRatio?: string;
+  hasUploadedImage?: boolean;
+  referenceImage?: {
+    data: string;
+    mimeType: string;
+  };
 }
 
 interface SummarizeBody {
@@ -392,6 +398,15 @@ function buildSystemInstruction(
         'Keep surrounding commentary brief (1–2 sentences) so the live preview renders quickly.',
       ].join(' ')
     );
+  } else {
+    baseLines.push(
+      [
+        'IMAGE GENERATION CAPABILITY:',
+        'You have access to the `generate_image` tool. Whenever the user asks you to generate, create, draw, paint, illustrate, render, design, visualize, or edit an image, photo, picture, artwork, logo, icon, poster, or visual scene, ALWAYS call the `generate_image` tool directly instead of saying you cannot generate images.',
+        'Craft a rich, vivid `prompt` incorporating relevant conversation context and pinned constraints, pick the best `aspect_ratio`, and set `use_reference_image: true` only when the user wants to edit, restyle, or build upon an attached or previously shown image (otherwise set `use_reference_image: false`).',
+        'For normal text questions, analysis, writing, or coding requests, answer directly in text without calling `generate_image`.',
+      ].join(' ')
+    );
   }
 
   const artifactCode = options?.activeArtifactCode?.trim();
@@ -628,6 +643,185 @@ function sanitizeSvgMarkup(raw: string, aspectRatio: string): string | null {
   }
 
   return svg;
+}
+
+const GENERATE_IMAGE_TOOL = {
+  type: 'function' as const,
+  name: 'generate_image',
+  description:
+    'Generate a new image or edit a reference image whenever the user asks to create, draw, illustrate, render, visualize, design, or modify a picture, photo, artwork, logo, icon, or visual.',
+  parameters: {
+    type: 'object',
+    properties: {
+      prompt: {
+        type: 'string',
+        description:
+          'A rich, detailed visual prompt describing the image to generate or the edits to apply to the reference image, incorporating relevant conversation context.',
+      },
+      aspect_ratio: {
+        type: 'string',
+        enum: ['1:1', '16:9', '4:3', '3:4', '9:16'],
+        description:
+          'Best aspect ratio for the image (e.g. 16:9 for landscapes/banners, 9:16 for tall posters/phone wallpapers, 1:1 for icons/logos/portraits). Defaults to 1:1.',
+      },
+      use_reference_image: {
+        type: 'boolean',
+        description:
+          'Set true if the user is editing, restyling, or transforming an attached or recently shown image; false for creating a fresh standalone image.',
+      },
+    },
+    required: ['prompt'],
+  },
+};
+
+interface ExecuteImageParams {
+  rawPrompt: string;
+  aspectRatio: string;
+  pinnedMessages: string[];
+  recentContext: ContextMessage[];
+  referenceImage?: { data: string; mimeType: string };
+}
+
+interface ExecuteImageOutput {
+  imageDataUrl: string;
+  mimeType: string;
+  aspectRatio: string;
+  caption: string;
+  model: string;
+  usedFallback: boolean;
+  fallbackReason?: string;
+}
+
+async function executeImageGeneration(
+  ai: GoogleGenAI,
+  params: ExecuteImageParams
+): Promise<ExecuteImageOutput> {
+  const aspectRatio = ALLOWED_ASPECT_RATIOS.has(params.aspectRatio)
+    ? params.aspectRatio
+    : '1:1';
+
+  const promptSections: string[] = [];
+  if (params.pinnedMessages.length > 0) {
+    promptSections.push(
+      `Active pinned constraints for this chat (honor these style/context decisions when relevant):\n${params.pinnedMessages
+        .map((p) => `- ${p}`)
+        .join('\n')}`
+    );
+  }
+  if (params.recentContext.length > 0) {
+    const contextSummary = params.recentContext
+      .map(
+        (m) =>
+          `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content
+            .trim()
+            .slice(0, 320)}`
+      )
+      .join('\n');
+    promptSections.push(`Recent conversation context:\n${contextSummary}`);
+  }
+  promptSections.push(`Image request: ${params.rawPrompt}`);
+  const enrichedPrompt = promptSections.join('\n\n');
+
+  const hasReference =
+    params.referenceImage &&
+    typeof params.referenceImage.data === 'string' &&
+    params.referenceImage.data.length > 0 &&
+    typeof params.referenceImage.mimeType === 'string' &&
+    params.referenceImage.mimeType.startsWith('image/') &&
+    params.referenceImage.mimeType !== 'image/svg+xml';
+
+  // 1. Primary path: Nano Banana (gemini-3.1-flash-lite-image) for billing-enabled API keys
+  try {
+    const input = hasReference
+      ? [
+          {
+            type: 'image' as const,
+            data: params.referenceImage!.data,
+            mime_type: params.referenceImage!.mimeType,
+          },
+          {
+            type: 'text' as const,
+            text: enrichedPrompt,
+          },
+        ]
+      : enrichedPrompt;
+
+    const interaction = await ai.interactions.create({
+      model: IMAGE_MODEL,
+      input,
+      response_format: {
+        type: 'image',
+        aspect_ratio: aspectRatio as '1:1' | '16:9' | '4:3' | '3:4' | '9:16',
+      },
+      store: false,
+    });
+
+    let imageData = interaction.output_image?.data;
+    let mimeType = interaction.output_image?.mime_type || 'image/png';
+    let caption = interaction.output_text?.trim() || '';
+
+    if (!imageData) {
+      for (const step of interaction.steps ?? []) {
+        if (step.type === 'model_output') {
+          for (const block of step.content ?? []) {
+            if (block.type === 'image' && block.data && !imageData) {
+              imageData = block.data;
+              mimeType = block.mime_type || 'image/png';
+            } else if (block.type === 'text' && block.text && !caption) {
+              caption = block.text.trim();
+            }
+          }
+        }
+      }
+    }
+
+    if (imageData) {
+      return {
+        imageDataUrl: `data:${mimeType};base64,${imageData}`,
+        mimeType,
+        aspectRatio,
+        caption,
+        model: IMAGE_MODEL,
+        usedFallback: false,
+      };
+    }
+
+    throw new Error('Nano Banana did not return image data.');
+  } catch (primaryErr) {
+    // 2. Graceful free-tier fallback: generate a bespoke art-directed SVG via gemini-3.5-flash-lite
+    if (!isPaidTierOrQuotaError(primaryErr)) {
+      throw primaryErr;
+    }
+
+    const { width, height } = getSvgDimensions(aspectRatio);
+    const svgInteraction = await ai.interactions.create({
+      model: FALLBACK_TEXT_MODEL,
+      input: `Create a clean, art-directed, richly composed standalone SVG illustration for the following request. Use layered vector shapes, subtle gradients, balanced composition, and crisp geometry. Output ONLY a single valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">...</svg> element with no markdown fences or explanation.\n\n${enrichedPrompt}`,
+      system_instruction:
+        'You are a skilled editorial vector illustrator. Output only clean, safe, self-contained SVG markup without scripts or external image links.',
+      store: false,
+    });
+
+    const rawSvg = svgInteraction.output_text ?? '';
+    const cleanSvg = sanitizeSvgMarkup(rawSvg, aspectRatio);
+    if (!cleanSvg) {
+      throw new Error(
+        'Nano Banana requires a billing-enabled API key in Google AI Studio, and the vector fallback could not render this prompt.'
+      );
+    }
+
+    const svgBase64 = Buffer.from(cleanSvg, 'utf-8').toString('base64');
+    return {
+      imageDataUrl: `data:image/svg+xml;base64,${svgBase64}`,
+      mimeType: 'image/svg+xml',
+      aspectRatio,
+      caption: '',
+      model: FALLBACK_TEXT_MODEL,
+      usedFallback: true,
+      fallbackReason:
+        'Nano Banana requires a billing-enabled API key on your local .env — generated a free-tier vector illustration instead.',
+    };
+  }
 }
 
 async function startServer() {
@@ -893,12 +1087,20 @@ async function startServer() {
         model,
         input: steps,
         system_instruction: systemInstruction,
+        tools: buildMode ? undefined : [GENERATE_IMAGE_TOOL],
         generation_config: {
           thinking_level: thinkingLevel,
         },
         stream: true,
         store: false,
       });
+
+      let pendingImageCall: {
+        prompt?: string;
+        aspect_ratio?: string;
+        use_reference_image?: boolean;
+      } | null = null;
+      let notifiedImageStart = false;
 
       for await (const event of stream) {
         if (clientClosed) {
@@ -912,10 +1114,106 @@ async function startServer() {
           event.delta.text.length > 0
         ) {
           writeEvent({ type: 'delta', text: event.delta.text });
+        } else if (
+          event.event_type === 'step.start' &&
+          event.step &&
+          event.step.type === 'function_call' &&
+          event.step.name === 'generate_image'
+        ) {
+          pendingImageCall = {
+            ...(event.step.arguments as Record<string, unknown>),
+          } as {
+            prompt?: string;
+            aspect_ratio?: string;
+            use_reference_image?: boolean;
+          };
+          if (!notifiedImageStart) {
+            notifiedImageStart = true;
+            writeEvent({ type: 'image_start' });
+          }
+        } else if (
+          event.event_type === 'interaction.completed' &&
+          event.interaction &&
+          Array.isArray(event.interaction.steps)
+        ) {
+          for (const step of event.interaction.steps) {
+            if (step.type === 'function_call' && step.name === 'generate_image') {
+              pendingImageCall = (step.arguments ?? {}) as {
+                prompt?: string;
+                aspect_ratio?: string;
+                use_reference_image?: boolean;
+              };
+            }
+          }
         }
       }
 
-      writeEvent({ type: 'done', model, effort: thinkingLevel });
+      if (pendingImageCall && !clientClosed) {
+        if (!notifiedImageStart) {
+          writeEvent({ type: 'image_start' });
+        }
+
+        const lastUserText =
+          [...rawMessages]
+            .reverse()
+            .find((m) => m && m.role === 'user' && typeof m.content === 'string')
+            ?.content?.trim() || '';
+
+        const imagePrompt =
+          typeof pendingImageCall.prompt === 'string' &&
+          pendingImageCall.prompt.trim().length > 0
+            ? pendingImageCall.prompt.trim()
+            : lastUserText || 'Create an illustration matching the conversation.';
+
+        const requestedRatio =
+          typeof pendingImageCall.aspect_ratio === 'string' &&
+          ALLOWED_ASPECT_RATIOS.has(pendingImageCall.aspect_ratio)
+            ? pendingImageCall.aspect_ratio
+            : typeof body.aspectRatio === 'string' &&
+                ALLOWED_ASPECT_RATIOS.has(body.aspectRatio)
+              ? body.aspectRatio
+              : '1:1';
+
+        const shouldUseReference =
+          pendingImageCall.use_reference_image === true ||
+          (Boolean(body.hasUploadedImage) &&
+            pendingImageCall.use_reference_image !== false);
+
+        const cleanPins = pinnedMessages
+          .map((p) => (typeof p === 'string' ? p.trim() : ''))
+          .filter((p) => p.length > 0);
+        const recentContext = rawMessages
+          .filter(
+            (m): m is ContextMessage =>
+              Boolean(m) &&
+              (m.role === 'user' || m.role === 'assistant') &&
+              typeof m.content === 'string' &&
+              m.content.trim().length > 0
+          )
+          .slice(-4);
+
+        const imageResult = await executeImageGeneration(ai, {
+          rawPrompt: imagePrompt,
+          aspectRatio: requestedRatio,
+          pinnedMessages: cleanPins,
+          recentContext,
+          referenceImage: shouldUseReference ? body.referenceImage : undefined,
+        });
+
+        writeEvent({
+          type: 'image',
+          ...imageResult,
+          prompt: imagePrompt,
+        });
+        writeEvent({
+          type: 'done',
+          model: imageResult.model,
+          effort: thinkingLevel,
+        });
+      } else {
+        writeEvent({ type: 'done', model, effort: thinkingLevel });
+      }
+
       if (!res.writableEnded) {
         res.end();
       }
@@ -924,7 +1222,7 @@ async function startServer() {
       const isPaidModel = model === 'gemini-4-neon' || model === 'gemini-4-carbon';
       const friendlyMessage =
         isPaidModel && isPaidTierOrQuotaError(err)
-          ? `${model === 'gemini-4-neon' ? 'Neon' : 'Carbon'} requires a billing-enabled API key in Settings > Secrets, or switch to Helium or Flash Lite.`
+          ? `${model === 'gemini-4-neon' ? 'Neon' : 'Carbon'} requires a billing-enabled API key in your local .env (or switch to Helium / Flash Lite).`
           : formatted.message;
       writeEvent({ type: 'error', message: friendlyMessage });
       if (!res.writableEnded) {
@@ -1035,140 +1333,18 @@ async function startServer() {
       return;
     }
 
-    const promptSections: string[] = [];
-    if (pinnedMessages.length > 0) {
-      promptSections.push(
-        `Active pinned constraints for this chat (honor these style/context decisions when relevant):\n${pinnedMessages
-          .map((p) => `- ${p}`)
-          .join('\n')}`
-      );
-    }
-    if (recentContext.length > 0) {
-      const contextSummary = recentContext
-        .map(
-          (m) =>
-            `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content
-              .trim()
-              .slice(0, 320)}`
-        )
-        .join('\n');
-      promptSections.push(`Recent conversation context:\n${contextSummary}`);
-    }
-    promptSections.push(`Image request: ${rawPrompt}`);
-    const enrichedPrompt = promptSections.join('\n\n');
-
-    const hasReference =
-      body.referenceImage &&
-      typeof body.referenceImage.data === 'string' &&
-      body.referenceImage.data.length > 0 &&
-      typeof body.referenceImage.mimeType === 'string' &&
-      body.referenceImage.mimeType.startsWith('image/') &&
-      body.referenceImage.mimeType !== 'image/svg+xml';
-
-    // 1. Primary path: Nano Banana (gemini-3.1-flash-lite-image) for paid API keys
     try {
-      const input = hasReference
-        ? [
-            {
-              type: 'image' as const,
-              data: body.referenceImage!.data,
-              mime_type: body.referenceImage!.mimeType,
-            },
-            {
-              type: 'text' as const,
-              text: enrichedPrompt,
-            },
-          ]
-        : enrichedPrompt;
-
-      const interaction = await ai.interactions.create({
-        model: IMAGE_MODEL,
-        input,
-        response_format: {
-          type: 'image',
-          aspect_ratio: aspectRatio as '1:1' | '16:9' | '4:3' | '3:4' | '9:16',
-        },
-        store: false,
+      const result = await executeImageGeneration(ai, {
+        rawPrompt,
+        aspectRatio,
+        pinnedMessages,
+        recentContext,
+        referenceImage: body.referenceImage,
       });
-
-      let imageData = interaction.output_image?.data;
-      let mimeType = interaction.output_image?.mime_type || 'image/png';
-      let caption = interaction.output_text?.trim() || '';
-
-      if (!imageData) {
-        for (const step of interaction.steps ?? []) {
-          if (step.type === 'model_output') {
-            for (const block of step.content ?? []) {
-              if (block.type === 'image' && block.data && !imageData) {
-                imageData = block.data;
-                mimeType = block.mime_type || 'image/png';
-              } else if (block.type === 'text' && block.text && !caption) {
-                caption = block.text.trim();
-              }
-            }
-          }
-        }
-      }
-
-      if (imageData) {
-        res.json({
-          imageDataUrl: `data:${mimeType};base64,${imageData}`,
-          mimeType,
-          aspectRatio,
-          caption,
-          model: IMAGE_MODEL,
-          usedFallback: false,
-        });
-        return;
-      }
-
-      throw new Error('Nano Banana did not return image data.');
-    } catch (primaryErr) {
-      // 2. Graceful free-tier fallback: generate a bespoke art-directed SVG via gemini-3.5-flash-lite
-      if (!isPaidTierOrQuotaError(primaryErr)) {
-        const formatted = formatGeminiError(primaryErr);
-        res.status(formatted.status).json({ error: formatted.message });
-        return;
-      }
-
-      try {
-        const { width, height } = getSvgDimensions(aspectRatio);
-        const svgInteraction = await ai.interactions.create({
-          model: FALLBACK_TEXT_MODEL,
-          input: `Create a clean, art-directed, richly composed standalone SVG illustration for the following request. Use layered vector shapes, subtle gradients, balanced composition, and crisp geometry. Output ONLY a single valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">...</svg> element with no markdown fences or explanation.\n\n${enrichedPrompt}`,
-          system_instruction:
-            'You are a skilled editorial vector illustrator. Output only clean, safe, self-contained SVG markup without scripts or external image links.',
-          store: false,
-        });
-
-        const rawSvg = svgInteraction.output_text ?? '';
-        const cleanSvg = sanitizeSvgMarkup(rawSvg, aspectRatio);
-        if (!cleanSvg) {
-          res.status(502).json({
-            error:
-              'Nano Banana requires a billing-enabled API key in Settings > Secrets, and the vector fallback could not render this prompt.',
-          });
-          return;
-        }
-
-        const svgBase64 = Buffer.from(cleanSvg, 'utf-8').toString('base64');
-        res.json({
-          imageDataUrl: `data:image/svg+xml;base64,${svgBase64}`,
-          mimeType: 'image/svg+xml',
-          aspectRatio,
-          caption: '',
-          model: FALLBACK_TEXT_MODEL,
-          usedFallback: true,
-          fallbackReason:
-            'Nano Banana requires a billing-enabled API key — generated a free-tier vector illustration instead.',
-        });
-        return;
-      } catch (fallbackErr) {
-        const formatted = formatGeminiError(fallbackErr);
-        res.status(formatted.status).json({
-          error: `Nano Banana requires a paid API key in Settings > Secrets, and the fallback also failed: ${formatted.message}`,
-        });
-      }
+      res.json(result);
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 

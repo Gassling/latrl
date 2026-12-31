@@ -65,6 +65,7 @@ interface MessageItemProps {
   onPublishToMain?: (message: Message) => void;
   onOpenPreview?: (messageId: string, artifact: PreviewArtifact) => void;
   onOpenImagePreview?: (messageId: string, image: MessageImage) => void;
+  onOpenBillingGuide?: () => void;
 }
 
 export function MessageItem({
@@ -85,6 +86,7 @@ export function MessageItem({
   onPublishToMain,
   onOpenPreview,
   onOpenImagePreview,
+  onOpenBillingGuide,
 }: MessageItemProps) {
   const [justPublished, setJustPublished] = useState(false);
 
@@ -345,6 +347,18 @@ export function MessageItem({
               {message.image.usedFallback && message.image.fallbackReason && (
                 <p className="mt-1.5 text-[12px] leading-relaxed text-tm-text-subtle">
                   {message.image.fallbackReason}
+                  {onOpenBillingGuide && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        onClick={onOpenBillingGuide}
+                        className="font-medium text-tm-accent-text hover:underline whitespace-nowrap"
+                      >
+                        How to enable billing →
+                      </button>
+                    </>
+                  )}
                 </p>
               )}
             </div>

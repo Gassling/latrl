@@ -128,6 +128,7 @@ interface RightPanelProps {
   onPublishToMain: (message: Message) => void;
   onOpenPreview: (messageId: string, artifact: PreviewArtifact) => void;
   onOpenImagePreview: (messageId: string, image: MessageImage) => void;
+  onOpenBillingGuide?: () => void;
   highlightedMessageId: string | null;
   searchMatchIds?: Set<string>;
   activeSearchMatchId?: string | null;
@@ -163,6 +164,7 @@ export function RightPanel({
   onPublishToMain,
   onOpenPreview,
   onOpenImagePreview,
+  onOpenBillingGuide,
   highlightedMessageId,
   searchMatchIds,
   activeSearchMatchId,
@@ -446,6 +448,7 @@ export function RightPanel({
                     onTogglePin={onTogglePin}
                     onOpenPreview={onOpenPreview}
                     onOpenImagePreview={onOpenImagePreview}
+                    onOpenBillingGuide={onOpenBillingGuide}
                   />
 
                   <div className="my-4 flex items-center gap-3 px-1">
@@ -485,6 +488,7 @@ export function RightPanel({
                           onPublishToMain={onPublishToMain}
                           onOpenPreview={onOpenPreview}
                           onOpenImagePreview={onOpenImagePreview}
+                          onOpenBillingGuide={onOpenBillingGuide}
                         />
                       ))}
                     </div>
@@ -497,9 +501,19 @@ export function RightPanel({
                   {(threadError || summarizeError) && (
                     <div
                       role="alert"
-                      className="rounded-lg border border-tm-danger-border bg-tm-danger-bg px-3 py-2 text-[12.5px] text-tm-danger"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-tm-danger-border bg-tm-danger-bg px-3 py-2 text-[12.5px] text-tm-danger"
                     >
-                      {threadError || summarizeError}
+                      <span>{threadError || summarizeError}</span>
+                      {onOpenBillingGuide &&
+                        /billing/i.test(threadError || summarizeError || '') && (
+                          <button
+                            type="button"
+                            onClick={onOpenBillingGuide}
+                            className="shrink-0 font-medium underline underline-offset-2 transition-opacity hover:opacity-80"
+                          >
+                            How to enable billing →
+                          </button>
+                        )}
                     </div>
                   )}
 
@@ -724,6 +738,18 @@ export function RightPanel({
               {inspectedImage.usedFallback && inspectedImage.fallbackReason && (
                 <p className="text-[12px] text-tm-text-subtle">
                   {inspectedImage.fallbackReason}
+                  {onOpenBillingGuide && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        onClick={onOpenBillingGuide}
+                        className="font-medium text-tm-accent-text hover:underline whitespace-nowrap"
+                      >
+                        How to enable billing →
+                      </button>
+                    </>
+                  )}
                 </p>
               )}
             </div>

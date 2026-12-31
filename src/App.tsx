@@ -178,6 +178,9 @@ export default function App() {
   const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
   const [manualSetupGuideOpen, setManualSetupGuideOpen] =
     useState<boolean>(false);
+  const [setupGuideMode, setSetupGuideMode] = useState<'setup' | 'billing'>(
+    'setup'
+  );
   const [checkingSetup, setCheckingSetup] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
@@ -883,41 +886,43 @@ export default function App() {
         parentId,
       });
 
-      // --- IMAGE GENERATION BRANCH (Nano Banana + Free-tier fallback) ---
-      if (isImageRequest) {
-        // Priority for reference image:
-        // 1. Newly uploaded image attachment on this message
-        // 2. Inspected image in RightPanel (Main Chat)
-        // 3. Latest raster image in the active thread
-        let referenceImage: { data: string; mimeType: string } | undefined;
+      // Resolve optional reference image for both explicit Image mode and natural chat edits:
+      // 1. Newly uploaded raster image attachment on this message
+      // 2. Inspected raster image in RightPanel (Main Chat)
+      // 3. Latest raster image in the active chat/thread scope
+      let referenceImage: { data: string; mimeType: string } | undefined;
+      let hasUploadedImage = false;
 
-        const uploadedImageAtt = pendingAttachments.find(
-          (a) => a.kind === 'image' && a.mimeType !== 'image/svg+xml'
-        );
-        if (uploadedImageAtt) {
-          const parsed = parseDataUrl(uploadedImageAtt.payload);
-          if (parsed) {
-            referenceImage = parsed;
-          }
-        } else if (!isThread && rightPanel.mode === 'image') {
-          const refUrl = nextMediaCache[rightPanel.image.id];
+      const uploadedImageAtt = pendingAttachments.find(
+        (a) => a.kind === 'image' && a.mimeType !== 'image/svg+xml'
+      );
+      if (uploadedImageAtt) {
+        const parsed = parseDataUrl(uploadedImageAtt.payload);
+        if (parsed) {
+          referenceImage = parsed;
+          hasUploadedImage = true;
+        }
+      } else if (!isThread && rightPanel.mode === 'image') {
+        const refUrl = nextMediaCache[rightPanel.image.id];
+        const parsed = refUrl ? parseDataUrl(refUrl) : null;
+        if (parsed && parsed.mimeType !== 'image/svg+xml') {
+          referenceImage = parsed;
+        }
+      } else {
+        const latestImgMsg = [...scopeMessages]
+          .reverse()
+          .find((m) => m.image && !m.image.usedFallback);
+        if (latestImgMsg?.image) {
+          const refUrl = nextMediaCache[latestImgMsg.image.id];
           const parsed = refUrl ? parseDataUrl(refUrl) : null;
           if (parsed && parsed.mimeType !== 'image/svg+xml') {
             referenceImage = parsed;
           }
-        } else if (isThread) {
-          const latestImgMsg = [...scopeMessages]
-            .reverse()
-            .find((m) => m.image && !m.image.usedFallback);
-          if (latestImgMsg?.image) {
-            const refUrl = nextMediaCache[latestImgMsg.image.id];
-            const parsed = refUrl ? parseDataUrl(refUrl) : null;
-            if (parsed && parsed.mimeType !== 'image/svg+xml') {
-              referenceImage = parsed;
-            }
-          }
         }
+      }
 
+      // --- EXPLICIT IMAGE GENERATION BRANCH (Nano Banana + Free-tier fallback) ---
+      if (isImageRequest) {
         const attachedTextSnippets = pendingAttachments
           .filter((a) => a.kind === 'text')
           .map((a) => `Reference notes (${a.name}):\n${a.payload.slice(0, 1200)}`)
@@ -1006,8 +1011,9 @@ export default function App() {
         return;
       }
 
-      // --- TEXT / BUILD STREAMING BRANCH ---
+      // --- TEXT / BUILD / CONTEXTUAL AUTO-IMAGE STREAMING BRANCH ---
       let fullResponseText = '';
+      let receivedStreamImage = false;
 
       try {
         const result = await streamGeminiReply({
@@ -1018,6 +1024,9 @@ export default function App() {
           isThread,
           buildMode: effectiveBuildMode,
           activeArtifactCode,
+          aspectRatio,
+          hasUploadedImage,
+          referenceImage,
           signal: controller.signal,
           onDelta: (chunk) => {
             fullResponseText += chunk;
@@ -1029,9 +1038,55 @@ export default function App() {
               )
             );
           },
+          onImageStart: () => {
+            setStreamingTarget((prev) =>
+              prev?.messageId === assistantMsgId
+                ? { ...prev, kind: 'image' }
+                : prev
+            );
+          },
+          onImage: (imgResult) => {
+            receivedStreamImage = true;
+            const imageId = generateId('img');
+            const messageImage: MessageImage = {
+              id: imageId,
+              mimeType: imgResult.mimeType,
+              aspectRatio: imgResult.aspectRatio,
+              prompt: imgResult.prompt || content.trim(),
+              usedFallback: imgResult.usedFallback,
+              fallbackReason: imgResult.fallbackReason,
+            };
+
+            setImageCache((prev) => ({
+              ...prev,
+              [imageId]: imgResult.imageDataUrl,
+            }));
+            saveImageDataUrl(imageId, imgResult.imageDataUrl);
+
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      content: m.content || imgResult.caption,
+                      image: messageImage,
+                      model: imgResult.model,
+                    }
+                  : m
+              )
+            );
+
+            if (!isThread && rightPanel.mode === 'image') {
+              setRightPanel({
+                mode: 'image',
+                messageId: assistantMsgId,
+                image: messageImage,
+              });
+            }
+          },
         });
 
-        if (!fullResponseText) {
+        if (!fullResponseText && !receivedStreamImage) {
           setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
           const emptyMsg = 'No response text was returned. Please try again.';
           if (isThread) {
@@ -1045,14 +1100,16 @@ export default function App() {
               m.id === assistantMsgId
                 ? {
                     ...m,
-                    model: result.model,
-                    effort: result.effort ?? thinkingEffort,
+                    model: m.model || result.model,
+                    effort: receivedStreamImage
+                      ? undefined
+                      : (result.effort ?? thinkingEffort),
                   }
                 : m
             )
           );
 
-          if (effectiveBuildMode) {
+          if (effectiveBuildMode && fullResponseText) {
             const generatedArtifacts = extractPreviewArtifacts(fullResponseText);
             const latestArtifact =
               generatedArtifacts[generatedArtifacts.length - 1];
@@ -1217,9 +1274,15 @@ export default function App() {
   const isMainStreaming = streamingTarget?.scope === 'main';
   const isThreadStreaming = streamingTarget?.scope === 'thread';
 
+  const openBillingGuide = useCallback(() => {
+    setSetupGuideMode('billing');
+    setManualSetupGuideOpen(true);
+  }, []);
+
   if (manualSetupGuideOpen || (!serverConfigured && !setupDismissed)) {
     return (
       <SetupGuide
+        mode={manualSetupGuideOpen ? setupGuideMode : 'setup'}
         isChecking={checkingSetup}
         onRecheck={recheckServerConfig}
         dismissLabel={
@@ -1228,6 +1291,7 @@ export default function App() {
         onDismiss={() => {
           setSetupDismissed(true);
           setManualSetupGuideOpen(false);
+          setSetupGuideMode('setup');
         }}
       />
     );
@@ -1425,6 +1489,7 @@ export default function App() {
                       onOpenSourceThread={handleOpenThread}
                       onOpenPreview={handleOpenPreview}
                       onOpenImagePreview={handleOpenImagePreview}
+                      onOpenBillingGuide={openBillingGuide}
                     />
                   ))}
                   <div ref={mainBottomRef} className="h-6" />
@@ -1442,16 +1507,27 @@ export default function App() {
                 {mainError && (
                   <div
                     role="alert"
-                    className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-tm-danger-border bg-tm-danger-bg px-3.5 py-2 text-[13px] text-tm-danger"
+                    className="mb-2.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-tm-danger-border bg-tm-danger-bg px-3.5 py-2 text-[13px] text-tm-danger"
                   >
                     <span>{mainError}</span>
-                    <button
-                      type="button"
-                      onClick={() => setMainError(null)}
-                      className="text-xs font-medium underline whitespace-nowrap"
-                    >
-                      Dismiss
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {mainError.toLowerCase().includes('billing') && (
+                        <button
+                          type="button"
+                          onClick={openBillingGuide}
+                          className="text-xs font-semibold underline whitespace-nowrap"
+                        >
+                          How to enable billing →
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMainError(null)}
+                        className="text-xs font-medium underline whitespace-nowrap"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -1552,6 +1628,7 @@ export default function App() {
         onPublishToMain={handlePublishThreadMessage}
         onOpenPreview={handleOpenPreview}
         onOpenImagePreview={handleOpenImagePreview}
+        onOpenBillingGuide={openBillingGuide}
         highlightedMessageId={highlightedMessageId}
         searchMatchIds={localSearchMatchIds}
         activeSearchMatchId={activeLocalMatch?.id ?? null}
@@ -1578,7 +1655,10 @@ export default function App() {
         serverConfigured={serverConfigured}
         isCheckingServer={checkingSetup}
         onRecheckServer={recheckServerConfig}
-        onOpenSetupGuide={() => setManualSetupGuideOpen(true)}
+        onOpenSetupGuide={() => {
+          setSetupGuideMode('setup');
+          setManualSetupGuideOpen(true);
+        }}
         selectedModel={selectedModel}
         onChangeModel={handleChangeModel}
         thinkingEffort={thinkingEffort}

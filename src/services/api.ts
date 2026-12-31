@@ -14,6 +14,10 @@ export interface ContextTurn {
   attachments?: ContextAttachment[];
 }
 
+export interface StreamedImagePayload extends GenerateImageResponse {
+  prompt: string;
+}
+
 export interface StreamChatParams {
   model?: string;
   thinkingLevel?: ThinkingEffort;
@@ -22,8 +26,16 @@ export interface StreamChatParams {
   isThread: boolean;
   buildMode?: boolean;
   activeArtifactCode?: string;
+  aspectRatio?: '1:1' | '16:9' | '4:3' | '3:4' | '9:16';
+  hasUploadedImage?: boolean;
+  referenceImage?: {
+    data: string;
+    mimeType: string;
+  };
   signal?: AbortSignal;
   onDelta: (textChunk: string) => void;
+  onImageStart?: () => void;
+  onImage?: (image: StreamedImagePayload) => void;
 }
 
 export async function streamGeminiReply({
@@ -34,9 +46,18 @@ export async function streamGeminiReply({
   isThread,
   buildMode = false,
   activeArtifactCode,
+  aspectRatio,
+  hasUploadedImage = false,
+  referenceImage,
   signal,
   onDelta,
-}: StreamChatParams): Promise<{ model: string; effort?: ThinkingEffort }> {
+  onImageStart,
+  onImage,
+}: StreamChatParams): Promise<{
+  model: string;
+  effort?: ThinkingEffort;
+  generatedImage?: boolean;
+}> {
   const response = await fetch('/api/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -48,6 +69,9 @@ export async function streamGeminiReply({
       isThread,
       buildMode,
       activeArtifactCode,
+      aspectRatio,
+      hasUploadedImage,
+      referenceImage,
     }),
     signal,
   });
@@ -74,6 +98,7 @@ export async function streamGeminiReply({
   let buffer = '';
   let resolvedModel = model;
   let resolvedEffort: ThinkingEffort | undefined = thinkingLevel;
+  let generatedImage = false;
 
   while (true) {
     const { value, done } = await reader.read();
@@ -100,21 +125,39 @@ export async function streamGeminiReply({
         message?: string;
         model?: string;
         effort?: ThinkingEffort;
+        imageDataUrl?: string;
+        mimeType?: string;
+        aspectRatio?: '1:1' | '16:9' | '4:3' | '3:4' | '9:16';
+        caption?: string;
+        prompt?: string;
+        usedFallback?: boolean;
+        fallbackReason?: string;
       };
       try {
-        event = JSON.parse(jsonStr) as {
-          type?: string;
-          text?: string;
-          message?: string;
-          model?: string;
-          effort?: ThinkingEffort;
-        };
+        event = JSON.parse(jsonStr) as typeof event;
       } catch {
         continue;
       }
 
       if (event.type === 'delta' && typeof event.text === 'string') {
         onDelta(event.text);
+      } else if (event.type === 'image_start') {
+        onImageStart?.();
+      } else if (
+        event.type === 'image' &&
+        typeof event.imageDataUrl === 'string'
+      ) {
+        generatedImage = true;
+        onImage?.({
+          imageDataUrl: event.imageDataUrl,
+          mimeType: event.mimeType || 'image/png',
+          aspectRatio: event.aspectRatio || aspectRatio || '1:1',
+          caption: event.caption || '',
+          prompt: event.prompt || '',
+          model: event.model || 'gemini-3.1-flash-lite-image',
+          usedFallback: Boolean(event.usedFallback),
+          fallbackReason: event.fallbackReason,
+        });
       } else if (event.type === 'done') {
         if (event.model) {
           resolvedModel = event.model;
@@ -128,7 +171,7 @@ export async function streamGeminiReply({
     }
   }
 
-  return { model: resolvedModel, effort: resolvedEffort };
+  return { model: resolvedModel, effort: resolvedEffort, generatedImage };
 }
 
 export interface SummarizeThreadParams {

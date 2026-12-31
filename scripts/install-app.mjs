@@ -248,12 +248,68 @@ export async function installDesktopApp() {
   throw new Error(`Desktop app shortcut installation is not supported on ${process.platform}.`);
 }
 
+function hasLocalEnvKey() {
+  const envPath = path.join(projectRoot, '.env');
+  if (!fs.existsSync(envPath)) return false;
+  try {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    const match = content.match(/^\s*GEMINI_API_KEY\s*=\s*(.+)\s*$/m);
+    if (!match) return false;
+    const val = match[1].trim().replace(/^["']|["']$/g, '');
+    return Boolean(val && val !== 'MY_GEMINI_API_KEY');
+  } catch {
+    return false;
+  }
+}
+
+async function promptForEnvKeyIfMissing() {
+  if (hasLocalEnvKey() || !process.stdin.isTTY) return;
+  const readline = await import('node:readline/promises');
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  try {
+    console.log('');
+    console.log('No GEMINI_API_KEY found in your local .env yet.');
+    console.log('  1. Open https://aistudio.google.com/apikey');
+    console.log('  2. Create or copy a Gemini API key (enable billing on its project to unlock Nano Banana, Neon & Carbon)');
+    console.log('');
+    const raw = await rl.question(
+      'Paste your Gemini API key now (or press Enter to skip for later): '
+    );
+    const cleaned = raw.trim().replace(/^["']|["']$/g, '');
+    if (cleaned && cleaned !== 'MY_GEMINI_API_KEY') {
+      const envPath = path.join(projectRoot, '.env');
+      let existingLines = [];
+      if (fs.existsSync(envPath)) {
+        existingLines = fs
+          .readFileSync(envPath, 'utf-8')
+          .split(/\r?\n/)
+          .filter((line) => !line.trim().startsWith('GEMINI_API_KEY='));
+      }
+      const nextContent = [
+        ...existingLines.filter(
+          (line, idx, arr) => !(idx === arr.length - 1 && line === '')
+        ),
+        `GEMINI_API_KEY="${cleaned}"`,
+        '',
+      ].join('\n');
+      fs.writeFileSync(envPath, nextContent, { encoding: 'utf-8', mode: 0o600 });
+      console.log('Saved GEMINI_API_KEY to local .env.');
+    }
+  } finally {
+    rl.close();
+  }
+}
+
 // Run as CLI when invoked directly via `npm run install-app`
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
-  installDesktopApp()
+  promptForEnvKeyIfMissing()
+    .then(() => installDesktopApp())
     .then((result) => {
       console.log('');
       console.log(`✅ LATRL app icon installed to: ${result.locations.join(' and ')}`);
