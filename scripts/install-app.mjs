@@ -1,0 +1,251 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, '..');
+
+async function createWindowsShortcut(shortcutPath, targetPath, args, workingDir, iconPath) {
+  const psScript = [
+    '$ws = New-Object -ComObject WScript.Shell',
+    '$s = $ws.CreateShortcut($env:LATRL_SHORTCUT_PATH)',
+    '$s.TargetPath = $env:LATRL_TARGET_PATH',
+    '$s.Arguments = $env:LATRL_ARGS',
+    '$s.WorkingDirectory = $env:LATRL_WORKDIR',
+    '$s.IconLocation = $env:LATRL_ICON_PATH',
+    '$s.Description = "LATRL — AI Thinking Workspace"',
+    '$s.Save()',
+  ].join('; ');
+
+  await execFileAsync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+    {
+      shell: false,
+      windowsHide: true,
+      timeout: 15000,
+      env: {
+        ...process.env,
+        LATRL_SHORTCUT_PATH: shortcutPath,
+        LATRL_TARGET_PATH: targetPath,
+        LATRL_ARGS: args,
+        LATRL_WORKDIR: workingDir,
+        LATRL_ICON_PATH: iconPath,
+      },
+    }
+  );
+}
+
+async function installWindowsApp() {
+  const vbsPath = path.join(projectRoot, 'scripts', 'launch-latrl.vbs');
+  const icoPath = path.join(projectRoot, 'public', 'favicon.ico');
+  const wscriptExe = path.join(
+    process.env.SystemRoot || 'C:\\Windows',
+    'System32',
+    'wscript.exe'
+  );
+  const args = `//B //Nologo "${vbsPath}"`;
+  const created = [];
+
+  const appData = process.env.APPDATA;
+  if (appData) {
+    const startMenuDir = path.join(
+      appData,
+      'Microsoft',
+      'Windows',
+      'Start Menu',
+      'Programs'
+    );
+    if (fs.existsSync(startMenuDir)) {
+      const startMenuShortcut = path.join(startMenuDir, 'LATRL.lnk');
+      await createWindowsShortcut(
+        startMenuShortcut,
+        wscriptExe,
+        args,
+        projectRoot,
+        icoPath
+      );
+      created.push('Start Menu (App Drawer)');
+    }
+  }
+
+  const desktopCandidates = [
+    path.join(os.homedir(), 'OneDrive', 'Desktop'),
+    path.join(os.homedir(), 'Desktop'),
+  ];
+  const desktopDir = desktopCandidates.find((dir) => fs.existsSync(dir));
+  if (desktopDir) {
+    const desktopShortcut = path.join(desktopDir, 'LATRL.lnk');
+    await createWindowsShortcut(
+      desktopShortcut,
+      wscriptExe,
+      args,
+      projectRoot,
+      icoPath
+    );
+    created.push('Desktop');
+  }
+
+  return {
+    platform: 'win32',
+    locations: created,
+    hint: 'Press the Windows key and type "LATRL" (right-click it to Pin to taskbar), or double-click the LATRL icon on your Desktop.',
+  };
+}
+
+async function installMacApp() {
+  const appsDir = path.join(os.homedir(), 'Applications');
+  const bundleDir = path.join(appsDir, 'LATRL.app');
+  const contentsDir = path.join(bundleDir, 'Contents');
+  const macosDir = path.join(contentsDir, 'MacOS');
+  const resourcesDir = path.join(contentsDir, 'Resources');
+
+  fs.mkdirSync(macosDir, { recursive: true });
+  fs.mkdirSync(resourcesDir, { recursive: true });
+
+  const launcherScriptPath = path.join(projectRoot, 'scripts', 'desktop-launcher.mjs');
+  const nodePath = process.execPath;
+  const binScript = [
+    '#!/bin/bash',
+    `export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"`,
+    `"${nodePath}" "${launcherScriptPath}" >/dev/null 2>&1 &`,
+    '',
+  ].join('\n');
+
+  const binPath = path.join(macosDir, 'LATRL');
+  fs.writeFileSync(binPath, binScript, { mode: 0o755 });
+
+  // Try building native .icns using built-in macOS sips + iconutil
+  const pngSrc = path.join(projectRoot, 'public', 'pwa-512x512.png');
+  let iconFileName = 'AppIcon.png';
+  if (fs.existsSync(pngSrc)) {
+    fs.copyFileSync(pngSrc, path.join(resourcesDir, 'AppIcon.png'));
+    try {
+      const iconsetDir = path.join(os.tmpdir(), `latrl-${Date.now()}.iconset`);
+      fs.mkdirSync(iconsetDir, { recursive: true });
+      const iconSizes = [
+        [16, 'icon_16x16.png'],
+        [32, 'icon_16x16@2x.png'],
+        [32, 'icon_32x32.png'],
+        [64, 'icon_32x32@2x.png'],
+        [128, 'icon_128x128.png'],
+        [256, 'icon_128x128@2x.png'],
+        [256, 'icon_256x256.png'],
+        [512, 'icon_256x256@2x.png'],
+        [512, 'icon_512x512.png'],
+      ];
+      for (const [sz, name] of iconSizes) {
+        await execFileAsync(
+          'sips',
+          ['-z', String(sz), String(sz), pngSrc, '--out', path.join(iconsetDir, name)],
+          { shell: false, timeout: 10000 }
+        );
+      }
+      await execFileAsync(
+        'iconutil',
+        ['-c', 'icns', iconsetDir, '-o', path.join(resourcesDir, 'AppIcon.icns')],
+        { shell: false, timeout: 10000 }
+      );
+      fs.rmSync(iconsetDir, { recursive: true, force: true });
+      iconFileName = 'AppIcon.icns';
+    } catch {
+      iconFileName = 'AppIcon.png';
+    }
+  }
+
+  const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>LATRL</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.latrl.workspace</string>
+  <key>CFBundleName</key>
+  <string>LATRL</string>
+  <key>CFBundleDisplayName</key>
+  <string>LATRL</string>
+  <key>CFBundleIconFile</key>
+  <string>${iconFileName}</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleVersion</key>
+  <string>0.1.0</string>
+  <key>LSUIElement</key>
+  <true/>
+</dict>
+</plist>
+`;
+  fs.writeFileSync(path.join(contentsDir, 'Info.plist'), infoPlist, 'utf-8');
+
+  return {
+    platform: 'darwin',
+    locations: ['~/Applications/LATRL.app'],
+    hint: 'Open LATRL anytime from Spotlight (⌘Space → LATRL) or drag ~/Applications/LATRL.app into your Dock.',
+  };
+}
+
+async function installLinuxApp() {
+  const appsDir = path.join(os.homedir(), '.local', 'share', 'applications');
+  fs.mkdirSync(appsDir, { recursive: true });
+  const desktopFile = path.join(appsDir, 'latrl.desktop');
+  const launcherPath = path.join(projectRoot, 'scripts', 'desktop-launcher.mjs');
+  const iconPath = path.join(projectRoot, 'public', 'pwa-512x512.png');
+
+  const content = [
+    '[Desktop Entry]',
+    'Type=Application',
+    'Name=LATRL',
+    'Comment=Minimalist AI Thinking Workspace',
+    `Exec="${process.execPath}" "${launcherPath}"`,
+    `Icon=${iconPath}`,
+    'Terminal=false',
+    'Categories=Productivity;Utility;',
+    'StartupWMClass=LATRL',
+    '',
+  ].join('\n');
+
+  fs.writeFileSync(desktopFile, content, { mode: 0o755 });
+
+  return {
+    platform: 'linux',
+    locations: ['Application Launcher (~/.local/share/applications/latrl.desktop)'],
+    hint: 'Open LATRL anytime from your desktop app launcher and pin it to your dock/panel.',
+  };
+}
+
+export async function installDesktopApp() {
+  if (process.platform === 'win32') {
+    return installWindowsApp();
+  }
+  if (process.platform === 'darwin') {
+    return installMacApp();
+  }
+  if (process.platform === 'linux') {
+    return installLinuxApp();
+  }
+  throw new Error(`Desktop app shortcut installation is not supported on ${process.platform}.`);
+}
+
+// Run as CLI when invoked directly via `npm run install-app`
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectRun) {
+  installDesktopApp()
+    .then((result) => {
+      console.log('');
+      console.log(`✅ LATRL app icon installed to: ${result.locations.join(' and ')}`);
+      console.log(`   ${result.hint}`);
+      console.log('');
+    })
+    .catch((err) => {
+      console.error('❌ Could not install LATRL desktop app:', err.message || err);
+      process.exit(1);
+    });
+}

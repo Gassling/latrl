@@ -57,10 +57,38 @@ async function main() {
 
     console.log('');
     console.log('Saved GEMINI_API_KEY to .env (kept private and ignored by Git).');
+
+    const isLocalDesktop =
+      !process.env.CI &&
+      !process.env.APP_URL &&
+      (process.platform === 'win32' ||
+        process.platform === 'darwin' ||
+        (process.platform === 'linux' && Boolean(process.env.DISPLAY)));
+
+    if (isLocalDesktop) {
+      const addShortcut = await rl.question(
+        '\nAdd LATRL with its custom icon to your Start Menu / Applications & Desktop? (Y/n): '
+      );
+      if (!addShortcut.trim() || addShortcut.trim().toLowerCase().startsWith('y')) {
+        try {
+          const { installDesktopApp } = await import('./install-app.mjs');
+          const installed = await installDesktopApp();
+          console.log(`Added LATRL to: ${installed.locations.join(' and ')}`);
+          console.log(installed.hint);
+        } catch (installErr) {
+          console.log(
+            'Could not create desktop shortcut automatically (you can run "npm run install-app" anytime).'
+          );
+          if (installErr instanceof Error) {
+            console.log(`Details: ${installErr.message}`);
+          }
+        }
+      }
+    }
+
     console.log('');
     console.log('Next step:');
-    console.log('  Run:  npm run dev');
-    console.log('  Open: http://localhost:3000');
+    console.log('  Open LATRL from your Start Menu / Desktop icon, or run:  npm run dev');
     console.log('');
   } finally {
     rl.close();

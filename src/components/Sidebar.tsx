@@ -12,6 +12,7 @@ import {
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ApplyUpdateResult, UpdateStatus } from '../services/api';
 import { Chat } from '../types/threadmind';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SidebarProps {
   chats: Chat[];
@@ -381,7 +382,8 @@ export function Sidebar({
         )}
 
       {/* Settings Footer */}
-      <div className="shrink-0 border-t border-tm-border p-2.5">
+      <div className="shrink-0 space-y-0.5 border-t border-tm-border p-2.5">
+        <PWAInstallButton variant="sidebar" />
         <button
           type="button"
           onClick={() => {

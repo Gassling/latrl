@@ -12,7 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ApplyUpdateResult, UpdateStatus } from '../services/api';
+import {
+  ApplyUpdateResult,
+  DesktopShortcutInstallResult,
+  DesktopShortcutStatus,
+  getDesktopShortcutStatus,
+  installDesktopShortcut,
+  UpdateStatus,
+} from '../services/api';
 import {
   EFFORT_DETAILS,
   getModelDefinition,
@@ -21,6 +28,7 @@ import {
   ThinkingEffort,
 } from '../types/models';
 import { ThemeId, THEMES } from '../types/theme';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
   open: boolean;
@@ -77,12 +85,22 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [justExported, setJustExported] = useState(false);
+  const [desktopStatus, setDesktopStatus] =
+    useState<DesktopShortcutStatus | null>(null);
+  const [isInstallingShortcut, setIsInstallingShortcut] = useState(false);
+  const [shortcutResult, setShortcutResult] =
+    useState<DesktopShortcutInstallResult | null>(null);
+  const [shortcutError, setShortcutError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setConfirmClear(false);
       return;
     }
+    let cancelled = false;
+    getDesktopShortcutStatus().then((status) => {
+      if (!cancelled) setDesktopStatus(status);
+    });
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -90,8 +108,29 @@ export function SettingsModal({
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open, onClose]);
+
+  const handleInstallNativeShortcut = async () => {
+    if (isInstallingShortcut) return;
+    setIsInstallingShortcut(true);
+    setShortcutError(null);
+    try {
+      const result = await installDesktopShortcut();
+      setShortcutResult(result);
+    } catch (err) {
+      setShortcutError(
+        err instanceof Error
+          ? err.message
+          : 'Could not install the desktop app shortcut.'
+      );
+    } finally {
+      setIsInstallingShortcut(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -558,7 +597,86 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* 4. Local Data & Backup */}
+          {/* 5. Desktop App */}
+          <section className="px-5 py-4">
+            <h3 className="font-display text-[13.5px] font-semibold text-tm-text">
+              Desktop app
+            </h3>
+            <p className="mt-0.5 text-[12.5px] text-tm-text-subtle">
+              Launch LATRL like a normal app with its own custom icon—starts the
+              local server silently in the background and opens a standalone
+              window.
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {desktopStatus?.supported && (
+                <button
+                  type="button"
+                  onClick={handleInstallNativeShortcut}
+                  disabled={isInstallingShortcut}
+                  className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-tm-accent px-3.5 text-[12.5px] font-medium text-tm-accent-fg transition-colors hover:bg-tm-accent-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap"
+                >
+                  {isInstallingShortcut ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Adding app icon…</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDownToLine className="h-3.5 w-3.5" />
+                      <span>
+                        {desktopStatus.platform === 'win32'
+                          ? 'Add to Start Menu & Desktop'
+                          : desktopStatus.platform === 'darwin'
+                            ? 'Add LATRL.app to Applications'
+                            : 'Add to App Drawer'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+              <PWAInstallButton variant="settings" />
+            </div>
+
+            {shortcutResult && (
+              <div className="mt-2.5 rounded-xl border border-tm-border bg-tm-surface px-3.5 py-2.5 text-[12px]">
+                <div className="flex items-center gap-1.5 font-medium text-tm-text">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-tm-accent-text" />
+                  <span>
+                    Added to {shortcutResult.locations.join(' and ')}
+                  </span>
+                </div>
+                {shortcutResult.hint && (
+                  <p className="mt-1 text-tm-text-subtle">
+                    {shortcutResult.hint}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {shortcutError && (
+              <div
+                role="alert"
+                className="mt-2.5 flex items-start gap-2 rounded-lg border border-tm-danger-border bg-tm-danger-bg px-2.5 py-2 text-[12px] text-tm-danger"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{shortcutError}</span>
+              </div>
+            )}
+
+            {!desktopStatus?.supported && (
+              <p className="mt-2 text-[11.5px] text-tm-text-subtle">
+                On your computer, run{' '}
+                <code className="rounded bg-tm-inline-code-bg px-1 py-0.5 font-mono text-[11px] text-tm-inline-code-text">
+                  npm run install-app
+                </code>{' '}
+                to add LATRL with its custom icon to your Start Menu /
+                Applications &amp; Desktop.
+              </p>
+            )}
+          </section>
+
+          {/* 6. Local Data & Backup */}
           <section className="px-5 py-4">
             <h3 className="font-display text-[13.5px] font-semibold text-tm-text">
               Local workspace data

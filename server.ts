@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
 import express from 'express';
@@ -152,8 +152,8 @@ function isLocalhostRequest(req: Request): boolean {
   return isLoopbackIp && isLocalHostHeader && !hasProxyForwarding;
 }
 
-function isSameOriginMutation(req: Request): boolean {
-  if (req.headers['x-requested-with'] !== 'LATRL-Updater') {
+function isSameOriginMutation(req: Request, expectedHeader = 'LATRL-Updater'): boolean {
+  if (req.headers['x-requested-with'] !== expectedHeader) {
     return false;
   }
   const origin = req.headers.origin;
@@ -648,6 +648,49 @@ async function startServer() {
     res.json(status);
   });
 
+  app.get('/api/desktop/status', (req: Request, res: Response) => {
+    const isDesktopEnv =
+      !process.env.CI &&
+      !process.env.APP_URL &&
+      (process.platform === 'win32' ||
+        process.platform === 'darwin' ||
+        (process.platform === 'linux' && Boolean(process.env.DISPLAY)));
+    const supported = isDesktopEnv && isLocalhostRequest(req);
+    res.json({
+      supported,
+      platform: process.platform,
+    });
+  });
+
+  app.post('/api/desktop/install-shortcut', async (req: Request, res: Response) => {
+    if (process.env.CI || process.env.APP_URL || !isLocalhostRequest(req)) {
+      res.status(403).json({
+        error:
+          'Installing the desktop app shortcut is only available when running LATRL locally on your computer.',
+      });
+      return;
+    }
+
+    if (!isSameOriginMutation(req, 'LATRL-Desktop')) {
+      res.status(403).json({
+        error: 'Desktop shortcut request blocked by origin verification.',
+      });
+      return;
+    }
+
+    try {
+      const { installDesktopApp } = await import('./scripts/install-app.mjs');
+      const result = await installDesktopApp();
+      res.json(result);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Could not install the desktop app shortcut.';
+      res.status(500).json({ error: message });
+    }
+  });
+
   app.post('/api/update/apply', async (req: Request, res: Response) => {
     if (!isLocalhostRequest(req)) {
       res.status(403).json({
@@ -1109,7 +1152,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
-    console.log(`LATRL server listening on http://0.0.0.0:${port}`);
+    console.log(`LATRL server listening on http://localhost:${port}`);
     if (!hasConfiguredApiKey()) {
       console.log('');
       console.log('⚠️  No GEMINI_API_KEY found yet.');
@@ -1118,7 +1161,113 @@ async function startServer() {
       console.log('   3. Restart with "npm run dev"');
       console.log('');
     }
+    setTimeout(() => {
+      openStandaloneAppWindow(port);
+    }, 450);
   });
+}
+
+function getStandaloneBrowserCandidates(): string[] {
+  if (process.platform === 'win32') {
+    const programFiles = process.env['ProgramFiles'] ?? 'C:\\Program Files';
+    const programFilesX86 =
+      process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)';
+    const localAppData = process.env['LOCALAPPDATA'] ?? '';
+    return [
+      // Microsoft Edge ships pre-installed on Windows 10/11
+      path.join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      localAppData
+        ? path.join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe')
+        : '',
+      path.join(
+        programFiles,
+        'BraveSoftware',
+        'Brave-Browser',
+        'Application',
+        'brave.exe'
+      ),
+      localAppData
+        ? path.join(
+            localAppData,
+            'BraveSoftware',
+            'Brave-Browser',
+            'Application',
+            'brave.exe'
+          )
+        : '',
+    ].filter(Boolean);
+  }
+
+  if (process.platform === 'darwin') {
+    return [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+      '/Applications/Arc.app/Contents/MacOS/Arc',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    ];
+  }
+
+  if (process.platform === 'linux' && process.env.DISPLAY) {
+    return [
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/microsoft-edge',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/brave-browser',
+    ];
+  }
+
+  return [];
+}
+
+function openStandaloneAppWindow(port: number): void {
+  // Never spawn a GUI window in CI, containers, headless Linux, or AI Studio preview
+  if (
+    process.env.CI ||
+    process.env.APP_URL ||
+    process.env.LATRL_NO_OPEN === '1'
+  ) {
+    return;
+  }
+
+  const isLocalDesktop =
+    process.platform === 'win32' ||
+    process.platform === 'darwin' ||
+    (process.platform === 'linux' && Boolean(process.env.DISPLAY));
+
+  if (!isLocalDesktop) {
+    return;
+  }
+
+  const browserPath = getStandaloneBrowserCandidates().find((candidate) =>
+    fs.existsSync(candidate)
+  );
+  if (!browserPath) {
+    console.log(`Open http://localhost:${port} in your browser to start.`);
+    return;
+  }
+
+  const url = `http://localhost:${port}`;
+  try {
+    const child = spawn(
+      browserPath,
+      [`--app=${url}`, '--new-window', '--class=LATRL'],
+      {
+        shell: false,
+        detached: true,
+        stdio: 'ignore',
+      }
+    );
+    child.unref();
+    console.log(`Opened LATRL standalone window (${url}).`);
+  } catch {
+    console.log(`Open ${url} in your browser to start.`);
+  }
 }
 
 startServer().catch((err) => {

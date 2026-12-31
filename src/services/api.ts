@@ -311,3 +311,52 @@ export async function applyAppUpdate(): Promise<ApplyUpdateResult> {
     preservedEnv: Boolean(payload.preservedEnv),
   };
 }
+
+export interface DesktopShortcutStatus {
+  supported: boolean;
+  platform: string;
+}
+
+export interface DesktopShortcutInstallResult {
+  platform: string;
+  locations: string[];
+  hint: string;
+}
+
+export async function getDesktopShortcutStatus(): Promise<DesktopShortcutStatus> {
+  try {
+    const response = await fetch('/api/desktop/status');
+    if (!response.ok) return { supported: false, platform: 'unknown' };
+    return (await response.json()) as DesktopShortcutStatus;
+  } catch {
+    return { supported: false, platform: 'unknown' };
+  }
+}
+
+export async function installDesktopShortcut(): Promise<DesktopShortcutInstallResult> {
+  const response = await fetch('/api/desktop/install-shortcut', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'LATRL-Desktop',
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as Partial<
+    DesktopShortcutInstallResult & { error?: string }
+  >;
+
+  if (!response.ok) {
+    throw new Error(
+      payload.error ||
+        `Could not create app shortcut (status ${response.status}).`
+    );
+  }
+
+  return {
+    platform: payload.platform || 'unknown',
+    locations: Array.isArray(payload.locations) ? payload.locations : [],
+    hint: payload.hint || '',
+  };
+}
+

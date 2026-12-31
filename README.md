@@ -57,10 +57,19 @@ npm run dev
 ```
 
 - `npm install` downloads the app's packages (only needed once).
-- `npm run setup` asks you to paste your Gemini API key and saves it safely into a local `.env` file for you.
-- `npm run dev` starts LATRL.
+- `npm run setup` saves your Gemini API key safely into a local `.env` file and offers to install the **LATRL** desktop app icon.
+- `npm run dev` starts LATRL and **automatically opens it in its own standalone window** with the custom LATRL icon (no browser tabs or address bar).
 
-Once it says `LATRL server listening on http://0.0.0.0:3000`, open **[http://localhost:3000](http://localhost:3000)** in your browser.
+#### Open LATRL Like a Normal App (Custom Icon in Start Menu / App Drawer / Taskbar)
+Run this once (or click **Add to Start Menu & Desktop** inside **Settings → Desktop app**):
+```bash
+npm run install-app
+```
+- **Windows:** Adds **LATRL** with its custom blue icon to your **Start Menu (App Drawer)** and **Desktop**. Right-click it in the Start Menu and choose **Pin to taskbar** to keep it in your taskbar permanently. Clicking it starts LATRL silently in the background (no terminal window) and opens the standalone app window.
+- **Mac:** Creates `~/Applications/LATRL.app` with the custom LATRL icon so you can open it from **Spotlight** or drag it into your **Dock**.
+- **Linux:** Adds **LATRL** with its custom icon to your desktop app launcher.
+
+You can also double-click `LATRL.bat` (Windows) or `LATRL.command` (Mac) anytime, or use **Install app** in the sidebar to install the PWA directly through Edge/Chrome. *(Prefer to open LATRL manually in a normal browser tab? Set `LATRL_NO_OPEN=1` before running `npm run dev` and visit **[http://localhost:3000](http://localhost:3000)**.)*
 
 > **Prefer to create `.env` manually?** Copy `.env.example` to a new file named `.env` in the project root and set:
 > ```env
