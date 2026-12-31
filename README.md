@@ -10,22 +10,31 @@ LATRL is a minimalist, local-first AI workspace for branching side questions int
 
 No database, cloud account, or coding experience is required. Follow these steps to run LATRL on your own computer.
 
-### Step 1 — Install Node.js
+### Step 1 — Install Node.js and Git
 
-LATRL runs using Node.js (a free tool that runs JavaScript apps on your computer).
+You'll need two free tools installed on your computer (both only need to be installed once):
 
+#### 1. Node.js (runs the app)
 1. Go to **[nodejs.org](https://nodejs.org)**
 2. Download and install the **LTS** version (recommended for most users)
 3. Accept the default installer options
 
+#### 2. Git (downloads the app and enables one-click updates)
+- **Check if you already have it:** Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) and type `git --version`. If you see a version number (like `git version 2.x`), you're already set!
+- **Mac:** If Git isn't installed yet, running `git --version` in Terminal will automatically pop up an Apple prompt to install **Command Line Developer Tools**—click **Install** and wait a minute for it to finish. (Or download the installer from **[git-scm.com/downloads/mac](https://git-scm.com/downloads/mac)**.)
+- **Windows:** Go to **[git-scm.com/downloads/win](https://git-scm.com/downloads/win)**, download the installer, and click **Next** through the default options.
+- **Linux:** Run `sudo apt install git` (Ubuntu/Debian) or `sudo dnf install git` (Fedora).
+
+*(After installing Node.js or Git, close and reopen your Terminal / Command Prompt window so it picks up the new commands.)*
+
 ### Step 2 — Download LATRL
 
-- **Recommended (enables one-click automatic updates):** Open Terminal / Command Prompt and run:
+- **Recommended (enables one-click automatic updates):** Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) and paste:
   ```bash
-  git clone <your-repo-url>
-  cd <repo-folder>
+  git clone https://github.com/Gassling/latrl.git
+  cd latrl
   ```
-- **Or without Git:** Click the green **Code** button at the top of this GitHub page, choose **Download ZIP**, and unzip the folder anywhere on your computer.
+- **Or without Git:** Click the green **Code** button on **[github.com/Gassling/latrl](https://github.com/Gassling/latrl)**, choose **Download ZIP**, and unzip the `latrl` folder anywhere on your computer *(note: one-click updates require installing with Git above)*.
 
 ### Step 3 — Get a Free Gemini API Key
 
