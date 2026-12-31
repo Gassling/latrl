@@ -17,8 +17,8 @@ async function createWindowsShortcut(shortcutPath, targetPath, args, workingDir,
     '$s.TargetPath = $env:LATRL_TARGET_PATH',
     '$s.Arguments = $env:LATRL_ARGS',
     '$s.WorkingDirectory = $env:LATRL_WORKDIR',
-    '$s.IconLocation = $env:LATRL_ICON_PATH',
-    '$s.Description = "LATRL — AI Thinking Workspace"',
+    '$s.IconLocation = "$($env:LATRL_ICON_PATH),0"',
+    '$s.Description = "LATRL - Think and build in threads"',
     '$s.Save()',
   ].join('; ');
 
@@ -39,6 +39,25 @@ async function createWindowsShortcut(shortcutPath, targetPath, args, workingDir,
       },
     }
   );
+}
+
+async function refreshWindowsIconCache() {
+  try {
+    const ie4uinit = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'ie4uinit.exe'
+    );
+    if (fs.existsSync(ie4uinit)) {
+      await execFileAsync(ie4uinit, ['-show'], {
+        shell: false,
+        windowsHide: true,
+        timeout: 5000,
+      });
+    }
+  } catch {
+    // Non-fatal: Windows will still pick up the new icon automatically
+  }
 }
 
 async function installWindowsApp() {
@@ -90,6 +109,8 @@ async function installWindowsApp() {
     );
     created.push('Desktop');
   }
+
+  await refreshWindowsIconCache();
 
   return {
     platform: 'win32',
@@ -201,7 +222,7 @@ async function installLinuxApp() {
     '[Desktop Entry]',
     'Type=Application',
     'Name=LATRL',
-    'Comment=Minimalist AI Thinking Workspace',
+    'Comment=Think and build in threads',
     `Exec="${process.execPath}" "${launcherPath}"`,
     `Icon=${iconPath}`,
     'Terminal=false',
