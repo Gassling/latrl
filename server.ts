@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import { promisify } from 'node:util';
 import express from 'express';
 import type { Request, Response } from 'express';
@@ -1135,10 +1136,18 @@ async function startServer() {
     }
   });
 
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: !disableHmr,
+        ws: { server: httpServer },
+        allowedHosts: ['.run.app', 'localhost', '127.0.0.1'],
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -1151,7 +1160,7 @@ async function startServer() {
   }
 
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`LATRL server listening on http://localhost:${port}`);
     if (!hasConfiguredApiKey()) {
       console.log('');

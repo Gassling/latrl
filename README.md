@@ -114,9 +114,19 @@ To unlock **Nano Banana**, **Neon**, or **Carbon**, enable billing on your API k
 
 ## Key Features
 
+- **Standalone Desktop App:** Launches automatically in a clean chromeless window with its own custom LATRL icon in your Start Menu / App Drawer, Desktop, and Taskbar/Dock.
 - **Side-by-side Threads:** Hover over any message and click **Reply in thread** to explore tangents with isolated context, then summarize or publish key replies back to the main chat.
 - **Pinned Context:** Pin important constraints or decisions so every future reply in that chat stays aligned.
 - **Build Mode & Live Preview:** Toggle **Build** in the composer to generate interactive HTML/JS apps and inspect them side-by-side in a sandboxed preview.
 - **Image Mode:** Generate and iteratively edit images (or attach reference images, PDFs, and code files with `+`).
 - **Workspace & In-Chat Search:** Press `⌘K` / `Ctrl+K` to search across all chats, or `⌘F` / `Ctrl+F` to search inside the current chat and its threads.
 - **Themes:** Switch between 7 WCAG AA color themes (including Cloud Light, Sunlit Sage, Warm Apricot, Coastal Teal, Midnight Slate, Monochrome, and Monochrome Dark).
+
+---
+
+## Troubleshooting
+
+- **`npm warn` or `install-scripts` messages during `npm install`:** Deprecation warnings are normal and safe to ignore. If you're on npm 11+ and see an `allowScripts` notice for `esbuild` and the app fails to start, run `npm install-scripts approve esbuild` and then `npm install`.
+- **`'tsx' is not recognized`:** Make sure you are inside the `latrl` folder (`cd latrl`) and ran `npm install` first.
+- **Switching from terminal to the app icon (or restarting after an update):** When you open LATRL from the Start Menu / Desktop icon, it reuses the local server if it's already running or starts it silently in the background if not. If an update requires a server restart, close the terminal running `npm run dev` (or end the background `node` process) and open LATRL again.
+
