@@ -219,7 +219,41 @@ async function installLinuxApp() {
   };
 }
 
+function resolveNpmInvocation() {
+  const npmCliCandidates = [
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.resolve(
+      path.dirname(process.execPath),
+      '..',
+      'lib',
+      'node_modules',
+      'npm',
+      'bin',
+      'npm-cli.js'
+    ),
+  ];
+  const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
+  if (npmCli) {
+    return { cmd: process.execPath, prefixArgs: [npmCli] };
+  }
+  return { cmd: 'npm', prefixArgs: [] };
+}
+
+async function ensureDependenciesInstalled() {
+  const viteBin = path.join(projectRoot, 'node_modules', 'vite', 'bin', 'vite.js');
+  const tsxBin = path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  if (fs.existsSync(viteBin) && fs.existsSync(tsxBin)) return;
+  const { cmd, prefixArgs } = resolveNpmInvocation();
+  await execFileAsync(cmd, [...prefixArgs, 'install', '--no-audit', '--no-fund'], {
+    cwd: projectRoot,
+    shell: false,
+    windowsHide: true,
+    timeout: 180000,
+  });
+}
+
 async function buildFastProductionBundle() {
+  await ensureDependenciesInstalled();
   const viteBin = path.join(projectRoot, 'node_modules', 'vite', 'bin', 'vite.js');
   if (!fs.existsSync(viteBin)) return;
   try {
@@ -234,8 +268,10 @@ async function buildFastProductionBundle() {
   }
 }
 
-export async function installDesktopApp() {
-  await buildFastProductionBundle();
+export async function installDesktopApp({ skipBuild = false } = {}) {
+  if (!skipBuild) {
+    await buildFastProductionBundle();
+  }
   if (process.platform === 'win32') {
     return installWindowsApp();
   }
@@ -263,7 +299,13 @@ function hasLocalEnvKey() {
 }
 
 async function promptForEnvKeyIfMissing() {
-  if (hasLocalEnvKey() || !process.stdin.isTTY) return;
+  if (
+    process.argv.includes('--no-prompt') ||
+    hasLocalEnvKey() ||
+    !process.stdin.isTTY
+  ) {
+    return;
+  }
   const readline = await import('node:readline/promises');
   const rl = readline.createInterface({
     input: process.stdin,
@@ -273,7 +315,7 @@ async function promptForEnvKeyIfMissing() {
     console.log('');
     console.log('No GEMINI_API_KEY found in your local .env yet.');
     console.log('  1. Open https://aistudio.google.com/apikey');
-    console.log('  2. Create or copy a Gemini API key (enable billing on its project to unlock Nano Banana, Neon & Carbon)');
+    console.log('  2. Create or copy a Gemini API key (add a paid plan to unlock Nano Banana, Neon & Carbon)');
     console.log('');
     const raw = await rl.question(
       'Paste your Gemini API key now (or press Enter to skip for later): '

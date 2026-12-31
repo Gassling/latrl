@@ -1,8 +1,12 @@
 node_modules/
 build/
 dist/
+dev-dist/
 coverage/
+package-lock.json
 .DS_Store
+Thumbs.db
+desktop.ini
 *.log
 .env*
 !.env.example

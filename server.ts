@@ -927,13 +927,15 @@ async function startServer() {
 
     updateInProgress = true;
     try {
-      const dirty = await runGitCommand(['status', '--porcelain'], 8000);
-      if (dirty.length > 0) {
-        res.status(409).json({
-          error:
-            'You have uncommitted local edits to app files. Save or revert those edits before updating so nothing is overwritten.',
-        });
-        return;
+      const dirtyTracked = await runGitCommand(
+        ['status', '--porcelain', '--untracked-files=no'],
+        8000
+      );
+      if (dirtyTracked.length > 0) {
+        await runGitCommand(
+          ['stash', 'push', '--quiet', '-m', 'latrl-pre-update-backup'],
+          10000
+        );
       }
 
       const beforeHead = await runGitCommand(['rev-parse', 'HEAD'], 5000);
@@ -999,11 +1001,32 @@ async function startServer() {
         }
       }
 
-      // Remove stale dist/ if code changed so fast desktop launcher does not serve old assets
+      // Rebuild fast production bundle & refresh desktop shortcut icon when code changed
       if (beforeHead !== afterHead) {
         const distDir = path.join(__dirname, 'dist');
-        if (fs.existsSync(distDir)) {
+        const viteBin = path.join(__dirname, 'node_modules', 'vite', 'bin', 'vite.js');
+        if (fs.existsSync(viteBin)) {
+          try {
+            await execFileAsync(process.execPath, [viteBin, 'build'], {
+              cwd: __dirname,
+              timeout: 120000,
+              maxBuffer: 4 * 1024 * 1024,
+              windowsHide: true,
+            });
+          } catch {
+            if (fs.existsSync(distDir)) {
+              fs.rmSync(distDir, { recursive: true, force: true });
+            }
+          }
+        } else if (fs.existsSync(distDir)) {
           fs.rmSync(distDir, { recursive: true, force: true });
+        }
+
+        try {
+          const { installDesktopApp } = await import('./scripts/install-app.mjs');
+          await installDesktopApp({ skipBuild: true });
+        } catch {
+          // Non-fatal if OS shortcuts cannot be updated automatically
         }
       }
 

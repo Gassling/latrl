@@ -6,88 +6,52 @@ LATRL is a minimalist, local-first AI workspace for branching side questions int
 
 ---
 
-## Quick Setup (About 3 Minutes)
+## One-Command Install (Windows, macOS & Linux)
 
-No database, cloud account, or coding experience is required. Follow these steps to run LATRL on your own computer.
+Paste **one command** into your terminal. It installs LATRL, asks for your Gemini API key once, adds the custom **LATRL** app icon to your Start Menu / Desktop / Applications, and launches the app automatically.
 
-### Step 1 — Install Node.js and Git
-
-You'll need two free tools installed on your computer (both only need to be installed once):
-
-#### 1. Node.js (runs the app)
-1. Go to **[nodejs.org](https://nodejs.org)**
-2. Download and install the **LTS** version (recommended for most users)
-3. Accept the default installer options
-
-#### 2. Git (downloads the app and enables one-click updates)
-- **Check if you already have it:** Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) and type `git --version`. If you see a version number (like `git version 2.x`), you're already set!
-- **Mac:** If Git isn't installed yet, running `git --version` in Terminal will automatically pop up an Apple prompt to install **Command Line Developer Tools**—click **Install** and wait a minute for it to finish. (Or download the installer from **[git-scm.com/downloads/mac](https://git-scm.com/downloads/mac)**.)
-- **Windows:** Go to **[git-scm.com/downloads/win](https://git-scm.com/downloads/win)**, download the installer, and click **Next** through the default options.
-- **Linux:** Run `sudo apt install git` (Ubuntu/Debian) or `sudo dnf install git` (Fedora).
-
-*(After installing Node.js or Git, close and reopen your Terminal / Command Prompt window so it picks up the new commands.)*
-
-### Step 2 — Download LATRL
-
-- **Recommended (enables one-click automatic updates):** Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) and paste:
-  ```bash
-  git clone https://github.com/Gassling/latrl.git
-  cd latrl
-  ```
-- **Or without Git:** Click the green **Code** button on **[github.com/Gassling/latrl](https://github.com/Gassling/latrl)**, choose **Download ZIP**, and unzip the `latrl` folder anywhere on your computer *(note: one-click updates require installing with Git above)*.
-
-### Step 3 — Get a Free Gemini API Key
-
-LATRL connects to Google's Gemini models using an API key (a private password that lets your copy of the app talk to Gemini).
-
-1. Open **[Google AI Studio — API Keys](https://aistudio.google.com/apikey)** and sign in with your Google account.
-2. Click **Create API key**.
-3. Copy the key that starts with `AIza...` (keep it private—don't share it publicly).
-
-> **Note about Google One:** A consumer Google One AI plan only covers Google's own apps (such as gemini.google.com). Custom apps like LATRL use the **Gemini Developer API**, which has its own free tier and separate optional pay-as-you-go billing in Google AI Studio.
-
-### Step 4 — Install, Add Your Key, and Launch
-
-Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) inside the LATRL folder, then run these three commands one by one:
-
-```bash
-npm install
-npm run setup
-npm run dev
+### Windows (PowerShell)
+```powershell
+irm https://raw.githubusercontent.com/Gassling/latrl/main/install.ps1 | iex
 ```
+*(Automatically installs Git and Node.js via Windows `winget` if you don't have them yet.)*
 
-- `npm install` downloads the app's packages (only needed once).
-- `npm run setup` saves your Gemini API key safely into a local `.env` file and offers to install the **LATRL** desktop app icon.
-- `npm run dev` starts LATRL and **automatically opens it in its own standalone window** with the custom LATRL icon (no browser tabs or address bar).
-
-#### Open LATRL Like a Normal App (Custom Icon in Start Menu / App Drawer / Taskbar)
-Run this once (or click **Add to Start Menu & Desktop** inside **Settings → Desktop app**):
+### macOS & Linux (Terminal)
 ```bash
-npm run install-app
+curl -fsSL https://raw.githubusercontent.com/Gassling/latrl/main/install.sh | bash
 ```
-- **Windows:** Adds **LATRL** with its custom blue icon to your **Start Menu (App Drawer)** and **Desktop**. Right-click it in the Start Menu and choose **Pin to taskbar** to keep it in your taskbar permanently. Clicking it starts LATRL silently in the background (no terminal window) and opens the standalone app window.
-- **Mac:** Creates `~/Applications/LATRL.app` with the custom LATRL icon so you can open it from **Spotlight** or drag it into your **Dock**.
-- **Linux:** Adds **LATRL** with its custom icon to your desktop app launcher.
+*(Requires [Node.js LTS](https://nodejs.org) and Git.)*
 
-You can also double-click `LATRL.bat` (Windows) or `LATRL.command` (Mac) anytime, or use **Install app** in the sidebar to install the PWA directly through Edge/Chrome. *(Prefer to open LATRL manually in a normal browser tab? Set `LATRL_NO_OPEN=1` before running `npm run dev` and visit **[http://localhost:3000](http://localhost:3000)**.)*
+### What You Need Before You Start
+A free **Gemini API key** from **[Google AI Studio](https://aistudio.google.com/apikey)** (sign in → **Create API key** → copy the key starting with `AIza...`). The installer will ask you to paste it once and saves it privately in your local `.env` file.
 
-> **Prefer to create `.env` manually?** Copy `.env.example` to a new file named `.env` in the project root and set:
-> ```env
-> GEMINI_API_KEY="paste-your-key-here"
-> ```
+> **Note about Google One:** A consumer Google One AI plan only covers Google's own apps (such as gemini.google.com). Custom apps like LATRL use the **Gemini Developer API**, which has a free tier plus an optional pay-as-you-go paid plan in Google AI Studio.
 
 ---
 
-## Updating LATRL
+## Opening & Updating LATRL Later
 
-When installed with `git clone`, LATRL automatically checks GitHub for new versions every time you launch it:
+- **Open anytime:** Click the **LATRL** icon in your **Start Menu / Desktop** (Windows), **Applications / Spotlight** (macOS), or **App Launcher** (Linux). It starts silently in the background with no terminal window and opens in a clean standalone app window.
+- **Update anytime (1 click or 1 command):**
+  - Click **Update now** inside the LATRL sidebar or **Settings** whenever an update is available, **or**
+  - Re-run the exact same one-line install command above (or run `npm run update` inside your `latrl` folder).
+  - Your local `.env` API key and all browser chats, threads, pins, and images are always preserved.
 
-- If a new version is available, an **Update available** card appears in the sidebar and in **Settings**.
-- Click **Update now** to pull the latest version and install any new packages automatically—your **`.env` API key** and all **previous chats, threads, pins, and images** are completely preserved.
-- You can also update from your terminal anytime with:
-  ```bash
-  npm run update
-  ```
+<details>
+<summary><strong>Manual setup (if you prefer cloning yourself)</strong></summary>
+
+1. Install **[Node.js LTS](https://nodejs.org)** and **[Git](https://git-scm.com/downloads)**.
+2. Clone and install:
+   ```bash
+   git clone https://github.com/Gassling/latrl.git
+   cd latrl
+   npm install
+   npm run install-app
+   ```
+   `npm run install-app` prompts for your Gemini API key (if not in `.env` yet), builds the fast desktop bundle, and adds the **LATRL** icon to your Start Menu / Desktop / Applications.
+3. Launch via the installed **LATRL** icon, double-click `LATRL.bat` (Windows) / `LATRL.command` (macOS), or run `npm run dev`.
+
+</details>
 
 ---
 
@@ -98,10 +62,10 @@ When installed with `git clone`, LATRL automatically checks GitHub for new versi
 | **Helium** (Default) | Yes | Fast, balanced everyday reasoning and Build mode |
 | **Flash Lite** | Yes | Ultra-fast responses for quick iterations |
 | **Image (Vector fallback)** | Yes | Automatically creates clean SVG illustrations on free keys |
-| **Nano Banana** (Raster images) | Billing required | Photorealistic & illustrated image generation and editing |
-| **Neon** & **Carbon** | Billing required | Deeper reasoning models with adjustable thinking effort |
+| **Nano Banana** (Raster images) | Paid plan required | Photorealistic & illustrated image generation and editing |
+| **Neon** & **Carbon** | Paid plan required | Deeper reasoning models with adjustable thinking effort |
 
-To unlock **Nano Banana**, **Neon**, or **Carbon**, enable billing on your API key's project inside [Google AI Studio](https://aistudio.google.com/apikey).
+To unlock **Nano Banana**, **Neon**, or **Carbon**, add a paid plan to your API key's project inside [Google AI Studio](https://aistudio.google.com/apikey).
 
 ---
 

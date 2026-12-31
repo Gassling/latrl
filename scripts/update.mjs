@@ -17,7 +17,7 @@ function runGit(args) {
   }).trim();
 }
 
-function main() {
+async function main() {
   console.log('');
   console.log('LATRL — Safe Updater');
   console.log('------------------------------------------------------------');
@@ -28,10 +28,10 @@ function main() {
     process.exit(1);
   }
 
-  const dirty = runGit(['status', '--porcelain']);
-  if (dirty.length > 0) {
-    console.error('Found local edits in tracked files. Commit or stash them first so nothing is lost.');
-    process.exit(1);
+  const dirtyTracked = runGit(['status', '--porcelain', '--untracked-files=no']);
+  if (dirtyTracked.length > 0) {
+    console.log('Backing up minor local file changes to git stash before updating...');
+    runGit(['stash', 'push', '--quiet', '-m', 'latrl-pre-update-backup']);
   }
 
   const branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -89,7 +89,7 @@ function main() {
 
   const distDir = path.join(rootDir, 'dist');
   const viteBin = path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
-  if (fs.existsSync(distDir) && fs.existsSync(viteBin)) {
+  if (fs.existsSync(viteBin)) {
     console.log('Rebuilding fast desktop app bundle...');
     try {
       execFileSync(process.execPath, [viteBin, 'build'], {
@@ -101,15 +101,20 @@ function main() {
     }
   }
 
+  try {
+    const { installDesktopApp } = await import('./install-app.mjs');
+    await installDesktopApp({ skipBuild: true });
+  } catch {
+    // Non-fatal on headless environments
+  }
+
   console.log('');
   console.log('Update complete! Your .env API key and browser chats were preserved.');
   console.log('Open LATRL from your Start Menu / Desktop icon or run "npm run dev".');
   console.log('');
 }
 
-try {
-  main();
-} catch (err) {
+main().catch((err) => {
   console.error('Update failed:', err instanceof Error ? err.message : err);
   process.exit(1);
-}
+});
