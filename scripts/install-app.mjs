@@ -219,7 +219,23 @@ async function installLinuxApp() {
   };
 }
 
+async function buildFastProductionBundle() {
+  const viteBin = path.join(projectRoot, 'node_modules', 'vite', 'bin', 'vite.js');
+  if (!fs.existsSync(viteBin)) return;
+  try {
+    await execFileAsync(process.execPath, [viteBin, 'build'], {
+      cwd: projectRoot,
+      shell: false,
+      windowsHide: true,
+      timeout: 120000,
+    });
+  } catch {
+    // Non-fatal: launcher cleanly falls back to dev mode if dist/ is not built
+  }
+}
+
 export async function installDesktopApp() {
+  await buildFastProductionBundle();
   if (process.platform === 'win32') {
     return installWindowsApp();
   }

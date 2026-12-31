@@ -69,16 +69,41 @@ function main() {
 
   if (depsChanged) {
     console.log('Dependencies changed — running npm install...');
-    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    execFileSync(npmBin, ['install'], {
-      cwd: rootDir,
-      stdio: 'inherit',
-    });
+    const npmCliCandidates = [
+      path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+      path.resolve(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    ];
+    const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
+    if (npmCli) {
+      execFileSync(process.execPath, [npmCli, 'install'], {
+        cwd: rootDir,
+        stdio: 'inherit',
+      });
+    } else {
+      execFileSync('npm', ['install'], {
+        cwd: rootDir,
+        stdio: 'inherit',
+      });
+    }
+  }
+
+  const distDir = path.join(rootDir, 'dist');
+  const viteBin = path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
+  if (fs.existsSync(distDir) && fs.existsSync(viteBin)) {
+    console.log('Rebuilding fast desktop app bundle...');
+    try {
+      execFileSync(process.execPath, [viteBin, 'build'], {
+        cwd: rootDir,
+        stdio: 'inherit',
+      });
+    } catch {
+      fs.rmSync(distDir, { recursive: true, force: true });
+    }
   }
 
   console.log('');
   console.log('Update complete! Your .env API key and browser chats were preserved.');
-  console.log('Restart with "npm run dev" to launch the latest version.');
+  console.log('Open LATRL from your Start Menu / Desktop icon or run "npm run dev".');
   console.log('');
 }
 

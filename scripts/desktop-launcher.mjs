@@ -1,19 +1,21 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 const port = Number(process.env.PORT) || 3000;
 const appUrl = `http://localhost:${port}`;
+const logPath = path.join(os.tmpdir(), 'latrl-server.log');
+const exitPath = path.join(os.tmpdir(), 'latrl-server.exit');
 
-function isServerReady() {
+function checkHealthUrl(url) {
   return new Promise((resolve) => {
-    const req = http.get(`${appUrl}/api/health`, { timeout: 1200 }, (res) => {
+    const req = http.get(url, { timeout: 800 }, (res) => {
       res.resume();
       resolve(res.statusCode === 200);
     });
@@ -25,8 +27,35 @@ function isServerReady() {
   });
 }
 
+async function isServerReady() {
+  if (await checkHealthUrl(`http://127.0.0.1:${port}/api/health`)) {
+    return true;
+  }
+  return checkHealthUrl(`http://localhost:${port}/api/health`);
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function resolveNpmInvocation() {
+  const npmCliCandidates = [
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.resolve(
+      path.dirname(process.execPath),
+      '..',
+      'lib',
+      'node_modules',
+      'npm',
+      'bin',
+      'npm-cli.js'
+    ),
+  ];
+  const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
+  if (npmCli) {
+    return { cmd: process.execPath, prefixArgs: [npmCli] };
+  }
+  return { cmd: 'npm', prefixArgs: [] };
 }
 
 function getStandaloneBrowserCandidates() {
@@ -86,46 +115,64 @@ function getStandaloneBrowserCandidates() {
   return [];
 }
 
+function ensureDependenciesInstalled() {
+  const requiredFiles = [
+    path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+    path.join(projectRoot, 'node_modules', 'vite', 'package.json'),
+    path.join(projectRoot, 'node_modules', 'vite-plugin-pwa', 'package.json'),
+    path.join(projectRoot, 'node_modules', 'express', 'package.json'),
+  ];
+
+  const missing = requiredFiles.some((file) => !fs.existsSync(file));
+  if (!missing) return;
+
+  const { cmd, prefixArgs } = resolveNpmInvocation();
+  execFileSync(cmd, [...prefixArgs, 'install'], {
+    cwd: projectRoot,
+    shell: false,
+    windowsHide: true,
+    timeout: 180000,
+    stdio: 'ignore',
+  });
+}
+
 function startBackgroundServer() {
-  const tsxCli = path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-  const serverEntry = path.join(projectRoot, 'server.ts');
-  const logPath = path.join(os.tmpdir(), 'latrl-server.log');
-  const logFd = fs.openSync(logPath, 'a');
+  try {
+    if (fs.existsSync(exitPath)) fs.unlinkSync(exitPath);
+  } catch {
+    // Ignore
+  }
 
-  const env = {
-    ...process.env,
-    PORT: String(port),
-    LATRL_NO_OPEN: '1',
-  };
-
-  if (fs.existsSync(tsxCli)) {
-    const child = spawn(process.execPath, [tsxCli, serverEntry], {
+  if (process.platform === 'win32') {
+    // Use GUI-subsystem wscript.exe so Windows NEVER flashes a black Node.js console window
+    const wscriptExe = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'wscript.exe'
+    );
+    const vbsPath = path.join(projectRoot, 'scripts', 'run-server-hidden.vbs');
+    const child = spawn(wscriptExe, ['//B', '//Nologo', vbsPath], {
       cwd: projectRoot,
-      env,
       shell: false,
       detached: true,
       windowsHide: true,
-      stdio: ['ignore', logFd, logFd],
+      stdio: 'ignore',
     });
     child.unref();
-    fs.closeSync(logFd);
     return;
   }
 
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const child = spawn(npmBin, ['run', 'dev'], {
+  const runnerPath = path.join(projectRoot, 'scripts', 'run-server.mjs');
+  const child = spawn(process.execPath, [runnerPath], {
     cwd: projectRoot,
-    env,
     shell: false,
     detached: true,
-    windowsHide: true,
-    stdio: ['ignore', logFd, logFd],
+    stdio: 'ignore',
   });
   child.unref();
-  fs.closeSync(logFd);
 }
 
-function openStandaloneWindow() {
+function openStandaloneWindow(targetUrl) {
   const browserPath = getStandaloneBrowserCandidates().find((candidate) =>
     fs.existsSync(candidate)
   );
@@ -133,7 +180,7 @@ function openStandaloneWindow() {
   if (browserPath) {
     const child = spawn(
       browserPath,
-      [`--app=${appUrl}`, '--new-window', '--class=LATRL'],
+      [`--app=${targetUrl}`, '--new-window', '--class=LATRL'],
       {
         shell: false,
         detached: true,
@@ -144,16 +191,23 @@ function openStandaloneWindow() {
     return;
   }
 
-  // Fallback to default OS opener if no Chromium browser was found
-  if (process.platform === 'darwin') {
-    const child = spawn('open', [appUrl], {
+  if (process.platform === 'win32') {
+    const child = spawn('cmd.exe', ['/c', 'start', '', targetUrl], {
+      shell: false,
+      detached: true,
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+  } else if (process.platform === 'darwin') {
+    const child = spawn('open', [targetUrl], {
       shell: false,
       detached: true,
       stdio: 'ignore',
     });
     child.unref();
   } else if (process.platform === 'linux') {
-    const child = spawn('xdg-open', [appUrl], {
+    const child = spawn('xdg-open', [targetUrl], {
       shell: false,
       detached: true,
       stdio: 'ignore',
@@ -162,22 +216,109 @@ function openStandaloneWindow() {
   }
 }
 
+function escapeHtml(str) {
+  return str
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function openStartupErrorPage(summary, logExcerpt) {
+  const errorPagePath = path.join(os.tmpdir(), 'latrl-startup-error.html');
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LATRL — Startup Check</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f7fb; color: #0f172a; margin: 0; padding: 32px; }
+    .card { max-width: 680px; margin: 0 auto; background: #ffffff; border: 1px solid #d9e2ef; border-radius: 16px; padding: 24px 28px; box-shadow: 0 4px 18px rgba(15,23,42,0.06); }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    p { font-size: 14px; line-height: 1.55; color: #475569; margin: 0 0 14px; }
+    pre { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    code { background: #eef3fb; color: #1e40af; padding: 2px 6px; border-radius: 6px; font-size: 12.5px; }
+    ol { font-size: 13.5px; line-height: 1.6; color: #334155; padding-left: 20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>LATRL could not start its local server</h1>
+    <p>${escapeHtml(summary)}</p>
+    <ol>
+      <li>Open PowerShell / Terminal inside <code>${escapeHtml(projectRoot)}</code></li>
+      <li>Run <code>npm install</code> (if npm 11 warns about esbuild scripts, also run <code>npm install-scripts approve esbuild</code> then <code>npm install</code>)</li>
+      <li>Test with <code>npm run dev</code> to verify startup, then use the LATRL app icon anytime.</li>
+    </ol>
+    ${logExcerpt ? `<pre>${escapeHtml(logExcerpt)}</pre>` : ''}
+  </div>
+</body>
+</html>`;
+  fs.writeFileSync(errorPagePath, html, 'utf-8');
+  openStandaloneWindow(pathToFileURL(errorPagePath).href);
+}
+
 async function main() {
-  const alreadyRunning = await isServerReady();
-  if (!alreadyRunning) {
-    startBackgroundServer();
-    // Wait up to 25 seconds for the local server to finish booting
-    for (let i = 0; i < 100; i += 1) {
-      await sleep(250);
-      if (await isServerReady()) {
-        break;
+  if (await isServerReady()) {
+    openStandaloneWindow(appUrl);
+    return;
+  }
+
+  try {
+    ensureDependenciesInstalled();
+  } catch (err) {
+    openStartupErrorPage(
+      'Missing packages could not be installed automatically.',
+      err instanceof Error ? err.message : String(err)
+    );
+    return;
+  }
+
+  startBackgroundServer();
+
+  // Poll every 100ms (up to 15s), exiting immediately if the server crashes
+  let ready = false;
+  let earlyExitCode = null;
+  for (let i = 0; i < 150; i += 1) {
+    await sleep(100);
+    if (await isServerReady()) {
+      ready = true;
+      break;
+    }
+    if (fs.existsSync(exitPath)) {
+      try {
+        earlyExitCode = fs.readFileSync(exitPath, 'utf-8').trim();
+      } catch {
+        earlyExitCode = '1';
       }
+      break;
     }
   }
-  openStandaloneWindow();
+
+  if (ready) {
+    openStandaloneWindow(appUrl);
+    return;
+  }
+
+  let logText = '';
+  try {
+    logText = fs.readFileSync(logPath, 'utf-8').trim().slice(-2500);
+  } catch {
+    logText = '';
+  }
+
+  openStartupErrorPage(
+    earlyExitCode !== null
+      ? `The local server exited early (code ${earlyExitCode}) before accepting connections.`
+      : 'The local server took too long to respond on port 3000.',
+    logText || `No log output was captured (checked ${logPath}).`
+  );
 }
 
 main().catch((err) => {
-  console.error('LATRL desktop launcher error:', err);
+  openStartupErrorPage(
+    'Unexpected launcher error.',
+    err instanceof Error ? err.message : String(err)
+  );
   process.exit(1);
 });

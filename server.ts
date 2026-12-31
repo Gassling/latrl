@@ -769,12 +769,48 @@ async function startServer() {
         );
 
       if (depsChanged) {
-        const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-        await execFileAsync(npmBin, ['install'], {
-          cwd: __dirname,
-          timeout: 120000,
-          maxBuffer: 4 * 1024 * 1024,
-        });
+        const npmCliCandidates = [
+          path.join(
+            path.dirname(process.execPath),
+            'node_modules',
+            'npm',
+            'bin',
+            'npm-cli.js'
+          ),
+          path.resolve(
+            path.dirname(process.execPath),
+            '..',
+            'lib',
+            'node_modules',
+            'npm',
+            'bin',
+            'npm-cli.js'
+          ),
+        ];
+        const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
+        if (npmCli) {
+          await execFileAsync(process.execPath, [npmCli, 'install'], {
+            cwd: __dirname,
+            timeout: 120000,
+            maxBuffer: 4 * 1024 * 1024,
+            windowsHide: true,
+          });
+        } else {
+          await execFileAsync('npm', ['install'], {
+            cwd: __dirname,
+            timeout: 120000,
+            maxBuffer: 4 * 1024 * 1024,
+            windowsHide: true,
+          });
+        }
+      }
+
+      // Remove stale dist/ if code changed so fast desktop launcher does not serve old assets
+      if (beforeHead !== afterHead) {
+        const distDir = path.join(__dirname, 'dist');
+        if (fs.existsSync(distDir)) {
+          fs.rmSync(distDir, { recursive: true, force: true });
+        }
       }
 
       // Reset cached status so subsequent checks reflect the new HEAD
@@ -1154,13 +1190,13 @@ async function startServer() {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('/{*splat}', (_req: Request, res: Response) => {
+    app.use((_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   const port = Number(process.env.PORT) || 3000;
-  httpServer.listen(port, '0.0.0.0', () => {
+  const onListening = () => {
     console.log(`LATRL server listening on http://localhost:${port}`);
     if (!hasConfiguredApiKey()) {
       console.log('');
@@ -1173,7 +1209,17 @@ async function startServer() {
     setTimeout(() => {
       openStandaloneAppWindow(port);
     }, 450);
-  });
+  };
+
+  // In AI Studio / Cloud Run / CI, bind explicitly to 0.0.0.0.
+  // On local desktops (especially Windows where localhost resolves to IPv6 ::1),
+  // omit the host so Node binds dual-stack and accepts both ::1 and 127.0.0.1.
+  const bindAllIpv4Only = Boolean(process.env.APP_URL || process.env.CI);
+  if (bindAllIpv4Only) {
+    httpServer.listen(port, '0.0.0.0', onListening);
+  } else {
+    httpServer.listen(port, onListening);
+  }
 }
 
 function getStandaloneBrowserCandidates(): string[] {
