@@ -1,11 +1,91 @@
-<div align="center">
+# LATRL
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Think and build in threads.**
 
-  <h1>Built with AI Studio</h2>
+LATRL is a minimalist, local-first AI workspace for branching side questions into focused threads, pinning key decisions into context, building live interactive previews, and generating images—all stored privately in your browser.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Quick Setup (About 3 Minutes)
 
-</div>
+No database, cloud account, or coding experience is required. Follow these steps to run LATRL on your own computer.
+
+### Step 1 — Install Node.js
+
+LATRL runs using Node.js (a free tool that runs JavaScript apps on your computer).
+
+1. Go to **[nodejs.org](https://nodejs.org)**
+2. Download and install the **LTS** version (recommended for most users)
+3. Accept the default installer options
+
+### Step 2 — Download LATRL
+
+- **Easy way (no Git needed):** Click the green **Code** button at the top of this GitHub page, choose **Download ZIP**, and unzip the folder anywhere on your computer (for example, your Desktop or Documents folder).
+- **Or with Git:**
+  ```bash
+  git clone <your-repo-url>
+  cd <repo-folder>
+  ```
+
+### Step 3 — Get a Free Gemini API Key
+
+LATRL connects to Google's Gemini models using an API key (a private password that lets your copy of the app talk to Gemini).
+
+1. Open **[Google AI Studio — API Keys](https://aistudio.google.com/apikey)** and sign in with your Google account.
+2. Click **Create API key**.
+3. Copy the key that starts with `AIza...` (keep it private—don't share it publicly).
+
+> **Note about Google One:** A consumer Google One AI plan only covers Google's own apps (such as gemini.google.com). Custom apps like LATRL use the **Gemini Developer API**, which has its own free tier and separate optional pay-as-you-go billing in Google AI Studio.
+
+### Step 4 — Install, Add Your Key, and Launch
+
+Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) inside the unzipped LATRL folder, then run these three commands one by one:
+
+```bash
+npm install
+npm run setup
+npm run dev
+```
+
+- `npm install` downloads the app's packages (only needed once).
+- `npm run setup` asks you to paste your Gemini API key and saves it safely into a local `.env` file for you.
+- `npm run dev` starts LATRL.
+
+Once it says `LATRL server listening on http://0.0.0.0:3000`, open **[http://localhost:3000](http://localhost:3000)** in your browser.
+
+> **Prefer to create `.env` manually?** Copy `.env.example` to a new file named `.env` in the project root and set:
+> ```env
+> GEMINI_API_KEY="paste-your-key-here"
+> ```
+
+---
+
+## Free vs. Paid Models
+
+| Mode / Model | Works on Free API Key? | Notes |
+| --- | --- | --- |
+| **Helium** (Default) | Yes | Fast, balanced everyday reasoning and Build mode |
+| **Flash Lite** | Yes | Ultra-fast responses for quick iterations |
+| **Image (Vector fallback)** | Yes | Automatically creates clean SVG illustrations on free keys |
+| **Nano Banana** (Raster images) | Billing required | Photorealistic & illustrated image generation and editing |
+| **Neon** & **Carbon** | Billing required | Deeper reasoning models with adjustable thinking effort |
+
+To unlock **Nano Banana**, **Neon**, or **Carbon**, enable billing on your API key's project inside [Google AI Studio](https://aistudio.google.com/apikey).
+
+---
+
+## Privacy & Local Storage
+
+- **Your chats stay on your device:** Conversations, threads, pinned messages, attached files, and generated images are saved locally in your browser (`localStorage` and IndexedDB).
+- **Your API key stays on your machine:** `GEMINI_API_KEY` lives only in your local `.env` file (which is ignored by Git) and is used strictly by the local server proxy—never exposed to the browser.
+
+---
+
+## Key Features
+
+- **Side-by-side Threads:** Hover over any message and click **Reply in thread** to explore tangents with isolated context, then summarize or publish key replies back to the main chat.
+- **Pinned Context:** Pin important constraints or decisions so every future reply in that chat stays aligned.
+- **Build Mode & Live Preview:** Toggle **Build** in the composer to generate interactive HTML/JS apps and inspect them side-by-side in a sandboxed preview.
+- **Image Mode:** Generate and iteratively edit images (or attach reference images, PDFs, and code files with `+`).
+- **Workspace & In-Chat Search:** Press `⌘K` / `Ctrl+K` to search across all chats, or `⌘F` / `Ctrl+F` to search inside the current chat and its threads.
+- **Themes:** Switch between 7 WCAG AA color themes (including Cloud Light, Sunlit Sage, Warm Apricot, Coastal Teal, Midnight Slate, Monochrome, and Monochrome Dark).

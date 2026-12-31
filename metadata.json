@@ -1,0 +1,6 @@
+{
+  "name": "ThreadMind",
+  "description": "A minimalist AI thinking workspace with Slack-style nested threads and active pinned context.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

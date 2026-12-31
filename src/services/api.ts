@@ -1,0 +1,248 @@
+import { ThinkingEffort } from '../types/models';
+import { AttachmentKind, DEFAULT_MODEL, MessageRole } from '../types/threadmind';
+
+export interface ContextAttachment {
+  name: string;
+  mimeType: string;
+  kind: AttachmentKind;
+  data: string;
+}
+
+export interface ContextTurn {
+  role: MessageRole;
+  content: string;
+  attachments?: ContextAttachment[];
+}
+
+export interface StreamChatParams {
+  model?: string;
+  thinkingLevel?: ThinkingEffort;
+  pinnedMessages: string[];
+  messages: ContextTurn[];
+  isThread: boolean;
+  buildMode?: boolean;
+  activeArtifactCode?: string;
+  signal?: AbortSignal;
+  onDelta: (textChunk: string) => void;
+}
+
+export async function streamGeminiReply({
+  model = DEFAULT_MODEL,
+  thinkingLevel,
+  pinnedMessages,
+  messages,
+  isThread,
+  buildMode = false,
+  activeArtifactCode,
+  signal,
+  onDelta,
+}: StreamChatParams): Promise<{ model: string; effort?: ThinkingEffort }> {
+  const response = await fetch('/api/chat/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      thinkingLevel,
+      pinnedMessages,
+      messages,
+      isThread,
+      buildMode,
+      activeArtifactCode,
+    }),
+    signal,
+  });
+
+  if (!response.ok) {
+    let errorMessage = `Request failed with status ${response.status}`;
+    try {
+      const payload = (await response.json()) as { error?: string };
+      if (payload?.error) {
+        errorMessage = payload.error;
+      }
+    } catch {
+      // Fallback to status message
+    }
+    throw new Error(errorMessage);
+  }
+
+  if (!response.body) {
+    throw new Error('Streaming response body was empty.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let resolvedModel = model;
+  let resolvedEffort: ThinkingEffort | undefined = thinkingLevel;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) {
+        continue;
+      }
+      const jsonStr = line.slice(5).trim();
+      if (!jsonStr) {
+        continue;
+      }
+      let event: {
+        type?: string;
+        text?: string;
+        message?: string;
+        model?: string;
+        effort?: ThinkingEffort;
+      };
+      try {
+        event = JSON.parse(jsonStr) as {
+          type?: string;
+          text?: string;
+          message?: string;
+          model?: string;
+          effort?: ThinkingEffort;
+        };
+      } catch {
+        continue;
+      }
+
+      if (event.type === 'delta' && typeof event.text === 'string') {
+        onDelta(event.text);
+      } else if (event.type === 'done') {
+        if (event.model) {
+          resolvedModel = event.model;
+        }
+        if (event.effort) {
+          resolvedEffort = event.effort;
+        }
+      } else if (event.type === 'error') {
+        throw new Error(event.message || 'Streaming error from Gemini API.');
+      }
+    }
+  }
+
+  return { model: resolvedModel, effort: resolvedEffort };
+}
+
+export interface SummarizeThreadParams {
+  model?: string;
+  pinnedMessages: string[];
+  threadMessages: ContextTurn[];
+}
+
+export async function summarizeThread({
+  model = DEFAULT_MODEL,
+  pinnedMessages,
+  threadMessages,
+}: SummarizeThreadParams): Promise<{ summary: string; model: string }> {
+  const response = await fetch('/api/chat/summarize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, pinnedMessages, threadMessages }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    summary?: string;
+    model?: string;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.summary) {
+    throw new Error(
+      payload.error || `Failed to summarize thread (status ${response.status}).`
+    );
+  }
+
+  return {
+    summary: payload.summary,
+    model: payload.model || model,
+  };
+}
+
+export interface GenerateImageParams {
+  prompt: string;
+  aspectRatio: '1:1' | '16:9' | '4:3' | '3:4' | '9:16';
+  pinnedMessages: string[];
+  recentContext: ContextTurn[];
+  referenceImage?: {
+    data: string;
+    mimeType: string;
+  };
+  signal?: AbortSignal;
+}
+
+export interface GenerateImageResponse {
+  imageDataUrl: string;
+  mimeType: string;
+  aspectRatio: '1:1' | '16:9' | '4:3' | '3:4' | '9:16';
+  caption: string;
+  model: string;
+  usedFallback: boolean;
+  fallbackReason?: string;
+}
+
+export async function generateImage({
+  prompt,
+  aspectRatio,
+  pinnedMessages,
+  recentContext,
+  referenceImage,
+  signal,
+}: GenerateImageParams): Promise<GenerateImageResponse> {
+  const response = await fetch('/api/chat/image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt,
+      aspectRatio,
+      pinnedMessages,
+      recentContext,
+      referenceImage,
+    }),
+    signal,
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as Partial<
+    GenerateImageResponse & { error?: string }
+  >;
+
+  if (!response.ok || !payload.imageDataUrl) {
+    throw new Error(
+      payload.error || `Failed to generate image (status ${response.status}).`
+    );
+  }
+
+  return {
+    imageDataUrl: payload.imageDataUrl,
+    mimeType: payload.mimeType || 'image/png',
+    aspectRatio: payload.aspectRatio || aspectRatio,
+    caption: payload.caption || '',
+    model: payload.model || 'gemini-3.1-flash-lite-image',
+    usedFallback: Boolean(payload.usedFallback),
+    fallbackReason: payload.fallbackReason,
+  };
+}
+
+export async function checkServerHealth(): Promise<{
+  configured: boolean;
+}> {
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) {
+      return { configured: true };
+    }
+    const payload = (await response.json()) as { configured?: boolean };
+    return {
+      configured: payload.configured !== false,
+    };
+  } catch {
+    return { configured: true };
+  }
+}
