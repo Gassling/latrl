@@ -20,12 +20,12 @@ LATRL runs using Node.js (a free tool that runs JavaScript apps on your computer
 
 ### Step 2 — Download LATRL
 
-- **Easy way (no Git needed):** Click the green **Code** button at the top of this GitHub page, choose **Download ZIP**, and unzip the folder anywhere on your computer (for example, your Desktop or Documents folder).
-- **Or with Git:**
+- **Recommended (enables one-click automatic updates):** Open Terminal / Command Prompt and run:
   ```bash
   git clone <your-repo-url>
   cd <repo-folder>
   ```
+- **Or without Git:** Click the green **Code** button at the top of this GitHub page, choose **Download ZIP**, and unzip the folder anywhere on your computer.
 
 ### Step 3 — Get a Free Gemini API Key
 
@@ -39,7 +39,7 @@ LATRL connects to Google's Gemini models using an API key (a private password th
 
 ### Step 4 — Install, Add Your Key, and Launch
 
-Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) inside the unzipped LATRL folder, then run these three commands one by one:
+Open **Terminal** (Mac) or **Command Prompt / PowerShell** (Windows) inside the LATRL folder, then run these three commands one by one:
 
 ```bash
 npm install
@@ -57,6 +57,19 @@ Once it says `LATRL server listening on http://0.0.0.0:3000`, open **[http://loc
 > ```env
 > GEMINI_API_KEY="paste-your-key-here"
 > ```
+
+---
+
+## Updating LATRL
+
+When installed with `git clone`, LATRL automatically checks GitHub for new versions every time you launch it:
+
+- If a new version is available, an **Update available** card appears in the sidebar and in **Settings**.
+- Click **Update now** to pull the latest version and install any new packages automatically—your **`.env` API key** and all **previous chats, threads, pins, and images** are completely preserved.
+- You can also update from your terminal anytime with:
+  ```bash
+  npm run update
+  ```
 
 ---
 

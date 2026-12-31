@@ -246,3 +246,68 @@ export async function checkServerHealth(): Promise<{
     return { configured: true };
   }
 }
+
+export interface UpdateStatus {
+  supported: boolean;
+  canApply: boolean;
+  currentVersion: string;
+  latestVersion: string | null;
+  currentCommit: string | null;
+  latestCommit: string | null;
+  commitsBehind: number;
+  hasUpdate: boolean;
+  latestSummary: string | null;
+  checkedAt: number;
+  reason?: string;
+}
+
+export interface ApplyUpdateResult {
+  updated: boolean;
+  version: string;
+  depsInstalled: boolean;
+  needsServerRestart: boolean;
+  preservedEnv: boolean;
+}
+
+export async function checkForAppUpdates(
+  forceRefresh = false
+): Promise<UpdateStatus | null> {
+  try {
+    const url = forceRefresh
+      ? '/api/update/status?refresh=1'
+      : '/api/update/status';
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    return (await response.json()) as UpdateStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function applyAppUpdate(): Promise<ApplyUpdateResult> {
+  const response = await fetch('/api/update/apply', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'LATRL-Updater',
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as Partial<
+    ApplyUpdateResult & { error?: string }
+  >;
+
+  if (!response.ok) {
+    throw new Error(
+      payload.error || `Update failed with status ${response.status}.`
+    );
+  }
+
+  return {
+    updated: Boolean(payload.updated),
+    version: payload.version || '0.1.0-alpha',
+    depsInstalled: Boolean(payload.depsInstalled),
+    needsServerRestart: Boolean(payload.needsServerRestart),
+    preservedEnv: Boolean(payload.preservedEnv),
+  };
+}

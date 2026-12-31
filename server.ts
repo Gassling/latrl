@@ -1,10 +1,14 @@
 import 'dotenv/config';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import { promisify } from 'node:util';
 import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 
+const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -95,6 +99,246 @@ function createGeminiClient(): GoogleGenAI {
     apiKey,
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
+}
+
+// --- Safe Local Self-Update Helpers (strictly no shell execution or client args) ---
+const SAFE_BRANCH_RE = /^[A-Za-z0-9._/-]+$/;
+const UPDATE_CACHE_TTL_MS = 2 * 60 * 1000;
+
+interface UpdateStatusPayload {
+  supported: boolean;
+  canApply: boolean;
+  currentVersion: string;
+  latestVersion: string | null;
+  currentCommit: string | null;
+  latestCommit: string | null;
+  commitsBehind: number;
+  hasUpdate: boolean;
+  latestSummary: string | null;
+  checkedAt: number;
+  reason?: string;
+}
+
+let cachedUpdateStatus: UpdateStatusPayload | null = null;
+let updateInProgress = false;
+
+function readLocalPackageVersion(): string {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8');
+    const parsed = JSON.parse(raw) as { version?: string };
+    return typeof parsed.version === 'string' && parsed.version.trim()
+      ? parsed.version.trim()
+      : '0.1.0-alpha';
+  } catch {
+    return '0.1.0-alpha';
+  }
+}
+
+function isLocalhostRequest(req: Request): boolean {
+  const remote = req.socket.remoteAddress ?? '';
+  const isLoopbackIp =
+    remote === '127.0.0.1' ||
+    remote === '::1' ||
+    remote === '::ffff:127.0.0.1';
+  const host = (req.headers.host ?? '').toLowerCase();
+  const isLocalHostHeader =
+    host.startsWith('localhost:') ||
+    host === 'localhost' ||
+    host.startsWith('127.0.0.1:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('[::1]:') ||
+    host === '[::1]';
+  const hasProxyForwarding = Boolean(req.headers['x-forwarded-for']);
+  return isLoopbackIp && isLocalHostHeader && !hasProxyForwarding;
+}
+
+function isSameOriginMutation(req: Request): boolean {
+  if (req.headers['x-requested-with'] !== 'LATRL-Updater') {
+    return false;
+  }
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (!origin || !host) return true;
+  try {
+    return new URL(origin).host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+async function runGitCommand(args: string[], timeoutMs = 15000): Promise<string> {
+  const { stdout } = await execFileAsync('git', args, {
+    cwd: __dirname,
+    timeout: timeoutMs,
+    maxBuffer: 1024 * 1024,
+  });
+  return stdout.trim();
+}
+
+async function resolveSafeGitBranch(): Promise<string | null> {
+  try {
+    const branch = await runGitCommand(['rev-parse', '--abbrev-ref', 'HEAD'], 5000);
+    if (
+      !branch ||
+      branch === 'HEAD' ||
+      branch.startsWith('-') ||
+      !SAFE_BRANCH_RE.test(branch)
+    ) {
+      return null;
+    }
+    return branch;
+  } catch {
+    return null;
+  }
+}
+
+async function getUpdateStatus(
+  req: Request,
+  forceRefresh = false
+): Promise<UpdateStatusPayload> {
+  const now = Date.now();
+  const currentVersion = readLocalPackageVersion();
+  const localAllowed = isLocalhostRequest(req);
+
+  if (
+    !forceRefresh &&
+    cachedUpdateStatus &&
+    now - cachedUpdateStatus.checkedAt < UPDATE_CACHE_TTL_MS
+  ) {
+    return {
+      ...cachedUpdateStatus,
+      canApply: cachedUpdateStatus.supported && localAllowed,
+    };
+  }
+
+  const hasGitDir = fs.existsSync(path.join(__dirname, '.git'));
+  if (!hasGitDir) {
+    const result: UpdateStatusPayload = {
+      supported: false,
+      canApply: false,
+      currentVersion,
+      latestVersion: null,
+      currentCommit: null,
+      latestCommit: null,
+      commitsBehind: 0,
+      hasUpdate: false,
+      latestSummary: null,
+      checkedAt: now,
+      reason: 'not-git-repo',
+    };
+    cachedUpdateStatus = result;
+    return result;
+  }
+
+  const branch = await resolveSafeGitBranch();
+  if (!branch) {
+    const result: UpdateStatusPayload = {
+      supported: false,
+      canApply: false,
+      currentVersion,
+      latestVersion: null,
+      currentCommit: null,
+      latestCommit: null,
+      commitsBehind: 0,
+      hasUpdate: false,
+      latestSummary: null,
+      checkedAt: now,
+      reason: 'detached-head',
+    };
+    cachedUpdateStatus = result;
+    return result;
+  }
+
+  try {
+    await runGitCommand(['remote', 'get-url', 'origin'], 5000);
+  } catch {
+    const result: UpdateStatusPayload = {
+      supported: false,
+      canApply: false,
+      currentVersion,
+      latestVersion: null,
+      currentCommit: null,
+      latestCommit: null,
+      commitsBehind: 0,
+      hasUpdate: false,
+      latestSummary: null,
+      checkedAt: now,
+      reason: 'no-remote',
+    };
+    cachedUpdateStatus = result;
+    return result;
+  }
+
+  try {
+    await runGitCommand(['fetch', '--quiet', 'origin', branch], 8000);
+    const currentCommit = await runGitCommand(['rev-parse', '--short', 'HEAD'], 5000);
+    const latestCommit = await runGitCommand(
+      ['rev-parse', '--short', `origin/${branch}`],
+      5000
+    );
+    const countStr = await runGitCommand(
+      ['rev-list', '--count', `HEAD..origin/${branch}`],
+      5000
+    );
+    const commitsBehind = Math.max(0, Number.parseInt(countStr, 10) || 0);
+    const hasUpdate = commitsBehind > 0;
+
+    let latestSummary: string | null = null;
+    let latestVersion: string | null = currentVersion;
+
+    if (hasUpdate) {
+      try {
+        latestSummary = await runGitCommand(
+          ['log', '-1', '--pretty=%s', `origin/${branch}`],
+          5000
+        );
+      } catch {
+        latestSummary = null;
+      }
+
+      try {
+        const remotePkgRaw = await runGitCommand(
+          ['show', `origin/${branch}:package.json`],
+          5000
+        );
+        const parsedPkg = JSON.parse(remotePkgRaw) as { version?: string };
+        if (typeof parsedPkg.version === 'string' && parsedPkg.version.trim()) {
+          latestVersion = parsedPkg.version.trim();
+        }
+      } catch {
+        latestVersion = currentVersion;
+      }
+    }
+
+    const result: UpdateStatusPayload = {
+      supported: true,
+      canApply: localAllowed,
+      currentVersion,
+      latestVersion,
+      currentCommit,
+      latestCommit,
+      commitsBehind,
+      hasUpdate,
+      latestSummary,
+      checkedAt: now,
+    };
+    cachedUpdateStatus = result;
+    return result;
+  } catch {
+    return {
+      supported: true,
+      canApply: localAllowed,
+      currentVersion,
+      latestVersion: null,
+      currentCommit: null,
+      latestCommit: null,
+      commitsBehind: 0,
+      hasUpdate: false,
+      latestSummary: null,
+      checkedAt: now,
+      reason: 'offline-or-fetch-failed',
+    };
+  }
 }
 
 function resolveModel(requested?: string): string {
@@ -394,7 +638,119 @@ async function startServer() {
       status: 'ok',
       configured: hasConfiguredApiKey(),
       defaultModel: DEFAULT_MODEL,
+      version: readLocalPackageVersion(),
     });
+  });
+
+  app.get('/api/update/status', async (req: Request, res: Response) => {
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const status = await getUpdateStatus(req, forceRefresh);
+    res.json(status);
+  });
+
+  app.post('/api/update/apply', async (req: Request, res: Response) => {
+    if (!isLocalhostRequest(req)) {
+      res.status(403).json({
+        error:
+          'One-click updates are only available when running LATRL locally on your own computer.',
+      });
+      return;
+    }
+
+    if (!isSameOriginMutation(req)) {
+      res.status(403).json({
+        error: 'Update request blocked by origin verification.',
+      });
+      return;
+    }
+
+    if (updateInProgress) {
+      res.status(409).json({
+        error: 'An update is already in progress. Please wait a moment.',
+      });
+      return;
+    }
+
+    if (!fs.existsSync(path.join(__dirname, '.git'))) {
+      res.status(400).json({
+        error:
+          'Automatic updates require a Git clone. Download or clone from GitHub to update.',
+      });
+      return;
+    }
+
+    const branch = await resolveSafeGitBranch();
+    if (!branch) {
+      res.status(400).json({
+        error: 'Unable to determine the current Git branch for updating.',
+      });
+      return;
+    }
+
+    updateInProgress = true;
+    try {
+      const dirty = await runGitCommand(['status', '--porcelain'], 8000);
+      if (dirty.length > 0) {
+        res.status(409).json({
+          error:
+            'You have uncommitted local edits to app files. Save or revert those edits before updating so nothing is overwritten.',
+        });
+        return;
+      }
+
+      const beforeHead = await runGitCommand(['rev-parse', 'HEAD'], 5000);
+      await runGitCommand(['fetch', '--quiet', 'origin', branch], 15000);
+      await runGitCommand(['pull', '--ff-only', 'origin', branch], 30000);
+      const afterHead = await runGitCommand(['rev-parse', 'HEAD'], 5000);
+
+      let changedFiles: string[] = [];
+      if (beforeHead !== afterHead) {
+        const diffOut = await runGitCommand(
+          ['diff', '--name-only', `${beforeHead}..${afterHead}`],
+          8000
+        );
+        changedFiles = diffOut.split(/\r?\n/).filter(Boolean);
+      }
+
+      const depsChanged = changedFiles.some(
+        (file) =>
+          file === 'package.json' ||
+          file === 'package-lock.json' ||
+          file === 'bun.lock'
+      );
+      const serverChanged =
+        depsChanged ||
+        changedFiles.some(
+          (file) => file === 'server.ts' || file === 'vite.config.ts'
+        );
+
+      if (depsChanged) {
+        const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+        await execFileAsync(npmBin, ['install'], {
+          cwd: __dirname,
+          timeout: 120000,
+          maxBuffer: 4 * 1024 * 1024,
+        });
+      }
+
+      // Reset cached status so subsequent checks reflect the new HEAD
+      cachedUpdateStatus = null;
+
+      res.json({
+        updated: beforeHead !== afterHead,
+        version: readLocalPackageVersion(),
+        depsInstalled: depsChanged,
+        needsServerRestart: serverChanged,
+        preservedEnv: hasConfiguredApiKey(),
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Update failed.';
+      res.status(500).json({
+        error: `Could not complete the update safely: ${detail}`,
+      });
+    } finally {
+      updateInProgress = false;
+    }
   });
 
   app.post('/api/chat/stream', async (req: Request, res: Response) => {

@@ -1,0 +1,90 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+const SAFE_BRANCH_RE = /^[A-Za-z0-9._/-]+$/;
+
+function runGit(args) {
+  return execFileSync('git', args, {
+    cwd: rootDir,
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+function main() {
+  console.log('');
+  console.log('LATRL — Safe Updater');
+  console.log('------------------------------------------------------------');
+
+  if (!fs.existsSync(path.join(rootDir, '.git'))) {
+    console.error('This folder was not installed with Git, so automatic updates are unavailable.');
+    console.error('Clone the repository with "git clone" to enable one-click updates.');
+    process.exit(1);
+  }
+
+  const dirty = runGit(['status', '--porcelain']);
+  if (dirty.length > 0) {
+    console.error('Found local edits in tracked files. Commit or stash them first so nothing is lost.');
+    process.exit(1);
+  }
+
+  const branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
+  if (!branch || branch === 'HEAD' || branch.startsWith('-') || !SAFE_BRANCH_RE.test(branch)) {
+    console.error('Repository is in a detached or unsupported branch state.');
+    process.exit(1);
+  }
+
+  console.log(`Checking origin/${branch} for updates...`);
+  runGit(['fetch', '--quiet', 'origin', branch]);
+
+  const behindCount = Number.parseInt(
+    runGit(['rev-list', '--count', `HEAD..origin/${branch}`]),
+    10
+  );
+
+  if (!Number.isFinite(behindCount) || behindCount <= 0) {
+    console.log('LATRL is already up to date. Your .env key and chats are untouched.');
+    console.log('');
+    return;
+  }
+
+  const beforeHead = runGit(['rev-parse', 'HEAD']);
+  console.log(`Found ${behindCount} new ${behindCount === 1 ? 'update' : 'updates'}. Pulling safely...`);
+  runGit(['pull', '--ff-only', 'origin', branch]);
+  const afterHead = runGit(['rev-parse', 'HEAD']);
+
+  const changedFiles = runGit(['diff', '--name-only', `${beforeHead}..${afterHead}`])
+    .split(/\r?\n/)
+    .filter(Boolean);
+
+  const depsChanged = changedFiles.some(
+    (file) => file === 'package.json' || file === 'package-lock.json' || file === 'bun.lock'
+  );
+
+  if (depsChanged) {
+    console.log('Dependencies changed — running npm install...');
+    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    execFileSync(npmBin, ['install'], {
+      cwd: rootDir,
+      stdio: 'inherit',
+    });
+  }
+
+  console.log('');
+  console.log('Update complete! Your .env API key and browser chats were preserved.');
+  console.log('Restart with "npm run dev" to launch the latest version.');
+  console.log('');
+}
+
+try {
+  main();
+} catch (err) {
+  console.error('Update failed:', err instanceof Error ? err.message : err);
+  process.exit(1);
+}

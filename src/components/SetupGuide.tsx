@@ -12,6 +12,7 @@ interface SetupGuideProps {
   isChecking: boolean;
   onRecheck: () => void;
   onDismiss: () => void;
+  dismissLabel?: string;
 }
 
 function CopyableCommand({
@@ -77,6 +78,7 @@ export function SetupGuide({
   isChecking,
   onRecheck,
   onDismiss,
+  dismissLabel = 'Explore interface anyway',
 }: SetupGuideProps) {
   return (
     <div className="tm-surface-glow flex min-h-screen w-full items-center justify-center overflow-y-auto bg-tm-bg px-4 py-10 text-tm-text tm-scroll">
@@ -221,7 +223,7 @@ export function SetupGuide({
             onClick={onDismiss}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-tm-text-subtle transition-colors hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap"
           >
-            <span>Explore interface anyway</span>
+            <span>{dismissLabel}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

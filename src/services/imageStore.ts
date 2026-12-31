@@ -56,6 +56,20 @@ export async function deleteImageDataUrls(imageIds: string[]): Promise<void> {
   }
 }
 
+export async function clearAllImageDataUrls(): Promise<void> {
+  try {
+    const db = await openImageDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
 export async function loadAllImageDataUrls(): Promise<Record<string, string>> {
   try {
     const db = await openImageDb();

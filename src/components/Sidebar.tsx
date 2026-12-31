@@ -1,6 +1,16 @@
-import { Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Check,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ThemeId, THEMES } from '../types/theme';
+import { ApplyUpdateResult, UpdateStatus } from '../services/api';
 import { Chat } from '../types/threadmind';
 
 interface SidebarProps {
@@ -11,8 +21,11 @@ interface SidebarProps {
   onRenameChat: (chatId: string, newTitle: string) => void;
   onDeleteChat: (chatId: string) => void;
   onOpenGlobalSearch: () => void;
-  themeId: ThemeId;
-  onChangeTheme: (themeId: ThemeId) => void;
+  onOpenSettings: () => void;
+  updateStatus?: UpdateStatus | null;
+  isApplyingUpdate?: boolean;
+  updateResult?: ApplyUpdateResult | null;
+  onApplyUpdate?: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -60,20 +73,21 @@ export function Sidebar({
   onRenameChat,
   onDeleteChat,
   onOpenGlobalSearch,
-  themeId,
-  onChangeTheme,
+  onOpenSettings,
+  updateStatus,
+  isApplyingUpdate = false,
+  updateResult,
+  onApplyUpdate,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const currentTheme = THEMES.find((t) => t.id === themeId) ?? THEMES[0];
   const chatGroups = useMemo(() => groupChatsByRecency(chats), [chats]);
 
   useEffect(() => {
@@ -82,29 +96,6 @@ export function Sidebar({
       inputRef.current.select();
     }
   }, [editingChatId]);
-
-  useEffect(() => {
-    if (!themeMenuOpen) return;
-    const handlePointerDown = (e: MouseEvent) => {
-      if (
-        themeMenuRef.current &&
-        !themeMenuRef.current.contains(e.target as Node)
-      ) {
-        setThemeMenuOpen(false);
-      }
-    };
-    const handleKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setThemeMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [themeMenuOpen]);
 
   const startRename = (chat: Chat) => {
     setConfirmDeleteId(null);
@@ -323,104 +314,84 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Appearance / WCAG AA Theme Picker Footer (no icon left of Appearance) */}
-      <div
-        ref={themeMenuRef}
-        className="relative shrink-0 border-t border-tm-border p-2.5"
-      >
-        {themeMenuOpen && (
-          <div
-            role="menu"
-            aria-label="Choose color scheme"
-            className="animate-popover-in tm-shadow-popover absolute bottom-full left-2.5 right-2.5 z-30 mb-2 rounded-xl border border-tm-border bg-tm-elevated p-1.5"
-          >
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] text-tm-text-subtle">
-              <span className="font-medium text-tm-text-muted">Appearance</span>
-              <span aria-hidden="true">·</span>
-              <span>WCAG AA</span>
+      {/* Subtle one-click update prompt (shown only when a GitHub update is available locally) */}
+      {!updateBannerDismissed &&
+        ((updateStatus?.hasUpdate && updateStatus.canApply) ||
+          updateResult?.needsServerRestart) && (
+          <div className="mx-2.5 mb-2 rounded-xl border border-tm-accent-border bg-tm-accent-soft px-3 py-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold text-tm-accent-text">
+                  {updateResult?.needsServerRestart
+                    ? `Updated to v${updateResult.version}`
+                    : 'Update available'}
+                </div>
+                {!updateResult?.needsServerRestart && updateStatus && (
+                  <div className="mt-0.5 font-mono text-[11px] text-tm-text tabular-nums">
+                    v{updateStatus.currentVersion}
+                    {updateStatus.latestVersion ===
+                      updateStatus.currentVersion && updateStatus.currentCommit
+                      ? ` (${updateStatus.currentCommit})`
+                      : ''}{' '}
+                    → v
+                    {updateStatus.latestVersion ?? updateStatus.currentVersion}
+                    {updateStatus.latestVersion ===
+                      updateStatus.currentVersion && updateStatus.latestCommit
+                      ? ` (${updateStatus.latestCommit})`
+                      : ''}
+                  </div>
+                )}
+                <p className="mt-0.5 text-[11.5px] leading-snug text-tm-text-muted">
+                  {updateResult?.needsServerRestart
+                    ? 'Restart npm run dev to finish loading server changes.'
+                    : 'Keeps all chats and your .env key intact.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpdateBannerDismissed(true)}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-tm-text-subtle transition-colors hover:bg-tm-accent-soft-hover hover:text-tm-text"
+                aria-label="Dismiss update notice"
+              >
+                <X className="h-3 w-3" />
+              </button>
             </div>
 
-            <div className="mt-0.5 space-y-0.5">
-              {THEMES.map((theme) => {
-                const selected = theme.id === themeId;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      onChangeTheme(theme.id);
-                      setThemeMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tm-accent ${
-                      selected
-                        ? 'bg-tm-accent-soft text-tm-accent-text font-medium'
-                        : 'text-tm-text hover:bg-tm-hover'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-4.5 w-8 shrink-0 overflow-hidden rounded border border-tm-border-strong/70"
-                      >
-                        <span
-                          className="h-full flex-1"
-                          style={{ backgroundColor: theme.swatches[0] }}
-                        />
-                        <span
-                          className="h-full flex-1"
-                          style={{ backgroundColor: theme.swatches[1] }}
-                        />
-                        <span
-                          className="h-full flex-1"
-                          style={{ backgroundColor: theme.swatches[2] }}
-                        />
-                      </span>
-                      <span className="truncate">{theme.name}</span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="text-[11.5px] text-tm-text-subtle">
-                        {theme.tone}
-                      </span>
-                      {selected && (
-                        <Check className="h-3.5 w-3.5 text-tm-accent-text" />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {!updateResult?.needsServerRestart && onApplyUpdate && (
+              <button
+                type="button"
+                onClick={onApplyUpdate}
+                disabled={isApplyingUpdate}
+                className="mt-2 flex h-7.5 w-full items-center justify-center gap-1.5 rounded-lg bg-tm-accent px-2.5 text-[12px] font-medium text-tm-accent-fg transition-colors hover:bg-tm-accent-hover disabled:opacity-60 whitespace-nowrap"
+              >
+                {isApplyingUpdate ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Updating…</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowDownToLine className="h-3.5 w-3.5" />
+                    <span>Update now</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         )}
 
+      {/* Settings Footer */}
+      <div className="shrink-0 border-t border-tm-border p-2.5">
         <button
           type="button"
-          onClick={() => setThemeMenuOpen((prev) => !prev)}
-          aria-expanded={themeMenuOpen}
-          aria-haspopup="menu"
+          onClick={() => {
+            onCloseMobile();
+            onOpenSettings();
+          }}
           className="flex h-9 w-full items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] text-tm-text-muted transition-colors hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent"
         >
-          <span className="font-medium whitespace-nowrap">Appearance</span>
-          <span className="inline-flex min-w-0 items-center gap-2">
-            <span className="truncate text-[12px] text-tm-text-subtle">
-              {currentTheme.name}
-            </span>
-            <span
-              aria-hidden="true"
-              className="inline-flex h-3.5 w-6 shrink-0 overflow-hidden rounded border border-tm-border-strong/70"
-            >
-              <span
-                className="h-full flex-1"
-                style={{ backgroundColor: currentTheme.swatches[0] }}
-              />
-              <span
-                className="h-full flex-1"
-                style={{ backgroundColor: currentTheme.swatches[2] }}
-              />
-            </span>
-          </span>
+          <span className="font-medium whitespace-nowrap">Settings</span>
+          <Settings className="h-3.5 w-3.5 shrink-0 text-tm-text-subtle" />
         </button>
       </div>
     </div>

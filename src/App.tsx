@@ -13,16 +13,22 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { LocalSearchBar, LocalSearchScope } from './components/LocalSearchBar';
 import { MessageItem } from './components/MessageItem';
 import { RightPanel } from './components/RightPanel';
+import { SettingsModal } from './components/SettingsModal';
 import { SetupGuide } from './components/SetupGuide';
 import { Sidebar } from './components/Sidebar';
 import {
+  applyAppUpdate,
+  ApplyUpdateResult,
+  checkForAppUpdates,
   checkServerHealth,
   ContextAttachment,
   generateImage,
   streamGeminiReply,
   summarizeThread,
+  UpdateStatus,
 } from './services/api';
 import {
+  clearAllImageDataUrls,
   deleteImageDataUrls,
   loadAllImageDataUrls,
   saveImageDataUrl,
@@ -170,15 +176,75 @@ export default function App() {
   // First-run setup guide (only shown on unconfigured local installs without GEMINI_API_KEY)
   const [serverConfigured, setServerConfigured] = useState<boolean>(true);
   const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
+  const [manualSetupGuideOpen, setManualSetupGuideOpen] =
+    useState<boolean>(false);
   const [checkingSetup, setCheckingSetup] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+
+  // Automatic version check on launch & one-click local update state
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [applyingUpdate, setApplyingUpdate] = useState<boolean>(false);
+  const [updateResult, setUpdateResult] = useState<ApplyUpdateResult | null>(
+    null
+  );
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const recheckServerConfig = useCallback(async () => {
     setCheckingSetup(true);
     try {
       const { configured } = await checkServerHealth();
       setServerConfigured(configured);
+      if (configured) {
+        setManualSetupGuideOpen(false);
+      }
     } finally {
       setCheckingSetup(false);
+    }
+  }, []);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    setCheckingUpdate(true);
+    setUpdateError(null);
+    try {
+      const status = await checkForAppUpdates(true);
+      if (status) {
+        setUpdateStatus(status);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  const handleApplyUpdate = useCallback(async () => {
+    setApplyingUpdate(true);
+    setUpdateError(null);
+    try {
+      const result = await applyAppUpdate();
+      setUpdateResult(result);
+      setUpdateStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentVersion: result.version,
+              latestVersion: result.version,
+              commitsBehind: 0,
+              hasUpdate: false,
+            }
+          : prev
+      );
+      if (!result.needsServerRestart) {
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 900);
+      }
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error ? err.message : 'Unable to apply update.'
+      );
+      setSettingsOpen(true);
+    } finally {
+      setApplyingUpdate(false);
     }
   }, []);
 
@@ -187,6 +253,11 @@ export default function App() {
     checkServerHealth().then(({ configured }) => {
       if (active) {
         setServerConfigured(configured);
+      }
+    });
+    checkForAppUpdates(false).then((status) => {
+      if (active && status) {
+        setUpdateStatus(status);
       }
     });
     return () => {
@@ -522,6 +593,47 @@ export default function App() {
     },
     [activeChatId, messages, streamingTarget, stopActiveStream]
   );
+
+  const handleExportBackup = useCallback(() => {
+    const payload = {
+      app: 'LATRL',
+      exportedAt: new Date().toISOString(),
+      chats,
+      messages,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `latrl-backup-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [chats, messages]);
+
+  const handleClearAllChats = useCallback(() => {
+    stopActiveStream();
+    clearAllImageDataUrls();
+    setImageCache({});
+    const freshChat: Chat = {
+      id: generateId('chat'),
+      title: 'Untitled chat',
+      createdAt: Date.now(),
+    };
+    setChats([freshChat]);
+    setMessages([]);
+    setActiveChatId(freshChat.id);
+    setRightPanel({ mode: 'closed' });
+    setLocalSearchOpen(false);
+    setLocalSearchQuery('');
+    setMainError(null);
+    setThreadError(null);
+    setSummarizeError(null);
+  }, [stopActiveStream]);
 
   // --- Pinning & Right Panel navigation ---
   const handleTogglePin = useCallback((messageId: string) => {
@@ -1105,19 +1217,25 @@ export default function App() {
   const isMainStreaming = streamingTarget?.scope === 'main';
   const isThreadStreaming = streamingTarget?.scope === 'thread';
 
-  if (!serverConfigured && !setupDismissed) {
+  if (manualSetupGuideOpen || (!serverConfigured && !setupDismissed)) {
     return (
       <SetupGuide
         isChecking={checkingSetup}
         onRecheck={recheckServerConfig}
-        onDismiss={() => setSetupDismissed(true)}
+        dismissLabel={
+          serverConfigured ? 'Back to workspace' : 'Explore interface anyway'
+        }
+        onDismiss={() => {
+          setSetupDismissed(true);
+          setManualSetupGuideOpen(false);
+        }}
       />
     );
   }
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-tm-bg text-tm-text transition-colors duration-150">
-      {/* Left Sidebar: Chats + Search + Appearance */}
+      {/* Left Sidebar: Chats + Search + Appearance + Settings */}
       <Sidebar
         chats={chats}
         activeChatId={activeChatId}
@@ -1126,8 +1244,11 @@ export default function App() {
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
         onOpenGlobalSearch={() => handleOpenGlobalSearch('', 'all')}
-        themeId={themeId}
-        onChangeTheme={setThemeId}
+        onOpenSettings={() => setSettingsOpen(true)}
+        updateStatus={updateStatus}
+        isApplyingUpdate={applyingUpdate}
+        updateResult={updateResult}
+        onApplyUpdate={handleApplyUpdate}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -1448,6 +1569,34 @@ export default function App() {
         onClose={() => setGlobalSearchOpen(false)}
         onSelectChat={handleSelectChat}
         onJumpToResult={handleJumpToMessage}
+      />
+
+      {/* Local-First Settings Modal */}
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        serverConfigured={serverConfigured}
+        isCheckingServer={checkingSetup}
+        onRecheckServer={recheckServerConfig}
+        onOpenSetupGuide={() => setManualSetupGuideOpen(true)}
+        selectedModel={selectedModel}
+        onChangeModel={handleChangeModel}
+        thinkingEffort={thinkingEffort}
+        onChangeThinkingEffort={handleChangeThinkingEffort}
+        themeId={themeId}
+        onChangeTheme={setThemeId}
+        chatCount={chats.length}
+        messageCount={messages.length}
+        mediaCount={Object.keys(imageCache).length}
+        onExportBackup={handleExportBackup}
+        onClearAllChats={handleClearAllChats}
+        updateStatus={updateStatus}
+        isCheckingUpdate={checkingUpdate}
+        isApplyingUpdate={applyingUpdate}
+        updateResult={updateResult}
+        updateError={updateError}
+        onCheckForUpdates={handleCheckForUpdates}
+        onApplyUpdate={handleApplyUpdate}
       />
     </div>
   );
