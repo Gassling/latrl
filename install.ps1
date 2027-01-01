@@ -82,7 +82,7 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
 Push-Location $InstallDir
 try {
   Write-Step 'Installing packages...'
-  & npm install --no-audit --no-fund
+  & npm install --registry=https://registry.npmjs.org/ --no-audit --no-fund
   if ($LASTEXITCODE -ne 0) {
     throw 'npm install failed.'
   }
