@@ -59,34 +59,40 @@ main() {
 
   cd "$INSTALL_DIR"
 
-  step "Installing packages (first install usually takes 20-45 seconds)..."
-  if [ -d "$HOME/.npm" ] && [ ! -w "$HOME/.npm" ]; then
-    export npm_config_cache="${TMPDIR:-/tmp}/latrl-npm-cache"
-  fi
+  step "Installing packages from https://registry.npmjs.org/ (first install takes 20-45s)..."
+  local TMP_GLOBAL_NPMRC
+  TMP_GLOBAL_NPMRC="$(mktemp "${TMPDIR:-/tmp}/latrl-npmrc.XXXXXX")"
 
-  # If this machine has a work/corporate ~/.npmrc pointing to an internal registry
-  # (e.g. Artifactory/Nexus), ignore it for this install so public packages don't fail off-VPN.
-  if [ -f "$HOME/.npmrc" ] && grep -Eq 'registry=.*|always-auth=' "$HOME/.npmrc" 2>/dev/null; then
-    if grep -Ev '^[[:space:]]*#|registry\.npmjs\.org' "$HOME/.npmrc" | grep -Eq 'registry=|always-auth='; then
-      echo "Detected a custom registry in ~/.npmrc — using public https://registry.npmjs.org/ for LATRL."
-      export npm_config_userconfig="/dev/null"
+  # Run npm in a clean subshell that ignores corporate/MDM registries in
+  # env vars (NPM_CONFIG_*), ~/.npmrc, and global npmrc without modifying them.
+  local NPM_STATUS=0
+  (
+    for var_name in $(env | awk -F= '/^(npm_config_|NPM_CONFIG_)/ {print $1}'); do
+      unset "$var_name" || true
+    done
+    if [ -d "$HOME/.npm" ] && [ ! -w "$HOME/.npm" ]; then
+      export npm_config_cache="${TMPDIR:-/tmp}/latrl-npm-cache"
     fi
+    NODE_OPTIONS="--dns-result-order=ipv4first ${NODE_OPTIONS:-}" \
+    npm_config_registry="https://registry.npmjs.org/" \
+    npm_config_audit=false \
+    npm_config_fund=false \
+    npm_config_update_notifier=false \
+    npm_config_progress=true \
+    npm_config_fetch_timeout=30000 \
+    npm_config_fetch_retries=2 \
+    npm_config_fetch_retry_mintimeout=2000 \
+    npm_config_fetch_retry_maxtimeout=10000 \
+      npm install \
+        --userconfig=/dev/null \
+        --globalconfig="$TMP_GLOBAL_NPMRC" \
+        --registry=https://registry.npmjs.org/ \
+        --loglevel=info </dev/null
+  ) || NPM_STATUS=$?
+  rm -f "$TMP_GLOBAL_NPMRC"
+  if [ "$NPM_STATUS" -ne 0 ]; then
+    exit "$NPM_STATUS"
   fi
-
-  # Prefer IPv4 first on macOS/Linux to avoid Node/npm IPv6 DNS hangs,
-  # cap fetch timeouts so bad connections fail fast instead of stalling 5+ minutes,
-  # and detach stdin (</dev/null) so npm never blocks on the curl pipe.
-  NODE_OPTIONS="--dns-result-order=ipv4first ${NODE_OPTIONS:-}" \
-  npm_config_registry="https://registry.npmjs.org/" \
-  npm_config_audit=false \
-  npm_config_fund=false \
-  npm_config_update_notifier=false \
-  npm_config_progress=true \
-  npm_config_fetch_timeout=30000 \
-  npm_config_fetch_retries=2 \
-  npm_config_fetch_retry_mintimeout=2000 \
-  npm_config_fetch_retry_maxtimeout=10000 \
-    npm install --registry=https://registry.npmjs.org/ --loglevel=info </dev/null
 
   local ENV_FILE="$INSTALL_DIR/.env"
   local HAS_KEY=0
