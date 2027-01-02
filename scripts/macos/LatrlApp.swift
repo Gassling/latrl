@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var config: LauncherConfig!
     private var didStartServer = false
     private var hasLoadedApp = false
+    private var downloadHandlerObj: AnyObject?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         config = loadConfig()
@@ -179,9 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsMagnification = true
+        #if compiler(>=5.8)
         if #available(macOS 13.3, *) {
             webView.isInspectable = true
         }
+        #endif
 
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
         window = NSWindow(
@@ -308,8 +311,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         proc.currentDirectoryURL = URL(fileURLWithPath: config.projectRoot)
 
         var env = ProcessInfo.processInfo.environment
+        let nodeBinDir = (config.nodePath as NSString).deletingLastPathComponent
         let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
-        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + currentPath
+        env["PATH"] = "\(nodeBinDir):/opt/homebrew/bin:/usr/local/bin:\(currentPath)"
+        env["TMPDIR"] = NSTemporaryDirectory()
         env["PORT"] = String(config.port)
         env["LATRL_NO_OPEN"] = "1"
         proc.environment = env
@@ -379,15 +384,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc private func resetZoom() {
-        webView.pageZoom = 1.0
+        if #available(macOS 11.0, *) {
+            webView.pageZoom = 1.0
+        } else {
+            webView.magnification = 1.0
+        }
     }
 
     @objc private func zoomIn() {
-        webView.pageZoom = min(2.0, webView.pageZoom + 0.1)
+        if #available(macOS 11.0, *) {
+            webView.pageZoom = min(2.0, webView.pageZoom + 0.1)
+        } else {
+            webView.magnification = min(2.0, webView.magnification + 0.1)
+        }
     }
 
     @objc private func zoomOut() {
-        webView.pageZoom = max(0.7, webView.pageZoom - 0.1)
+        if #available(macOS 11.0, *) {
+            webView.pageZoom = max(0.7, webView.pageZoom - 0.1)
+        } else {
+            webView.magnification = max(0.7, webView.magnification - 0.1)
+        }
     }
 
     private func isLocalAppUrl(_ url: URL) -> Bool {
@@ -409,10 +426,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
+        #if compiler(>=5.4)
         if #available(macOS 11.3, *), navigationAction.shouldPerformDownload {
             decisionHandler(.download)
             return
         }
+        #endif
 
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
         if isMainFrame, let url = navigationAction.request.url, !isLocalAppUrl(url) {
@@ -430,23 +449,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
         if !navigationResponse.canShowMIMEType {
+            #if compiler(>=5.4)
             if #available(macOS 11.3, *) {
                 decisionHandler(.download)
                 return
             }
+            #endif
         }
         decisionHandler(.allow)
     }
 
+    #if compiler(>=5.4)
+    @available(macOS 11.3, *)
+    private func getDownloadHandler() -> DownloadHandler {
+        if let existing = downloadHandlerObj as? DownloadHandler {
+            existing.window = window
+            return existing
+        }
+        let handler = DownloadHandler(window: window)
+        downloadHandlerObj = handler
+        return handler
+    }
+
     @available(macOS 11.3, *)
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = self
+        download.delegate = getDownloadHandler()
     }
 
     @available(macOS 11.3, *)
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        download.delegate = self
+        download.delegate = getDownloadHandler()
     }
+    #endif
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let pageTitle = webView.title, !pageTitle.isEmpty {
@@ -519,8 +553,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 }
 
+#if compiler(>=5.4)
 @available(macOS 11.3, *)
-extension AppDelegate: WKDownloadDelegate {
+final class DownloadHandler: NSObject, WKDownloadDelegate {
+    weak var window: NSWindow?
+
+    init(window: NSWindow?) {
+        self.window = window
+    }
+
     func download(
         _ download: WKDownload,
         decideDestinationUsing response: URLResponse,
@@ -530,11 +571,17 @@ extension AppDelegate: WKDownloadDelegate {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggestedFilename.isEmpty ? "latrl-export" : suggestedFilename
         panel.canCreateDirectories = true
-        panel.beginSheetModal(for: window) { result in
+        if let win = window {
+            panel.beginSheetModal(for: win) { result in
+                completionHandler(result == .OK ? panel.url : nil)
+            }
+        } else {
+            let result = panel.runModal()
             completionHandler(result == .OK ? panel.url : nil)
         }
     }
 }
+#endif
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

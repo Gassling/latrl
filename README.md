@@ -100,6 +100,35 @@ To unlock **Nano Banana**, **Neon**, or **Carbon**, add a paid plan to your API 
 
 ---
 
+## Uninstalling LATRL
+
+LATRL does not run any background launch agents or system services—uninstalling simply removes the app icon and the local `latrl` folder (which also deletes your local `.env` API key).
+
+### macOS (Terminal)
+Quit LATRL (`⌘Q`) first, then run:
+```bash
+rm -rf /Applications/LATRL.app ~/Applications/LATRL.app ~/latrl
+```
+*(Optional: to also delete saved local app data and preferences, run `rm -rf ~/Library/Application\ Support/LATRL ~/Library/WebKit/com.latrl.workspace ~/Library/Preferences/com.latrl.workspace.plist`.)*
+
+### Windows (PowerShell)
+Close LATRL first, then run:
+```powershell
+Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'node') { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+Remove-Item -Force -ErrorAction SilentlyContinue "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\LATRL.lnk", "$env:USERPROFILE\Desktop\LATRL.lnk", "$env:USERPROFILE\OneDrive\Desktop\LATRL.lnk"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\LATRL", "$env:USERPROFILE\latrl"
+```
+
+### Linux (Terminal)
+Close LATRL first, then run:
+```bash
+rm -rf ~/.local/share/applications/latrl.desktop ~/latrl
+```
+
+*(If you installed LATRL into a custom folder instead of `~/latrl`, delete that folder too. If you opened LATRL in a regular browser, you can clear its saved chats by clearing site data for `http://localhost:3000`.)*
+
+---
+
 ## Troubleshooting
 
 - **`npm warn` or `install-scripts` messages during `npm install`:** Deprecation warnings are normal and safe to ignore. If you're on npm 11+ and see an `allowScripts` notice for `esbuild` and the app fails to start, run `npm install-scripts approve esbuild` and then `npm install`.

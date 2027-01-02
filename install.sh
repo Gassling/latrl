@@ -149,9 +149,9 @@ main() {
 
   if [ "$(uname -s)" = "Darwin" ]; then
     if [ -d "/Applications/LATRL.app" ]; then
-      open -a "/Applications/LATRL.app"
+      open -a "/Applications/LATRL.app" || LATRL_FROM_APP_BUNDLE=1 nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
     elif [ -d "$HOME/Applications/LATRL.app" ]; then
-      open -a "$HOME/Applications/LATRL.app"
+      open -a "$HOME/Applications/LATRL.app" || LATRL_FROM_APP_BUNDLE=1 nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
     else
       nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
     fi

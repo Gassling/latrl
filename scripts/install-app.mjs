@@ -160,6 +160,106 @@ function isWritableDir(dirPath) {
   }
 }
 
+async function detectMacBuildTarget() {
+  let arch = process.arch === 'arm64' ? 'arm64' : 'x86_64';
+  try {
+    const { stdout } = await execFileAsync('sysctl', ['-n', 'hw.optional.arm64'], {
+      shell: false,
+      timeout: 3000,
+    });
+    if (stdout.trim() === '1') {
+      arch = 'arm64';
+    }
+  } catch {
+    // Keep process.arch fallback
+  }
+
+  let minMacOs = '11.0';
+  if (arch === 'x86_64') {
+    try {
+      const { stdout } = await execFileAsync('sw_vers', ['-productVersion'], {
+        shell: false,
+        timeout: 3000,
+      });
+      const parts = stdout.trim().split('.').map((n) => Number.parseInt(n, 10));
+      if (parts[0] === 10 && Number.isFinite(parts[1]) && parts[1] <= 15) {
+        minMacOs = '10.15';
+      }
+    } catch {
+      // Keep 11.0 default
+    }
+  }
+
+  return { arch, minMacOs, targetTriple: `${arch}-apple-macos${minMacOs}` };
+}
+
+async function hasXcodeCommandLineTools() {
+  try {
+    const { stdout } = await execFileAsync('xcode-select', ['-p'], {
+      shell: false,
+      timeout: 3000,
+    });
+    return Boolean(stdout.trim() && fs.existsSync(stdout.trim()));
+  } catch {
+    return false;
+  }
+}
+
+async function resolveMacSdkPath() {
+  try {
+    const { stdout } = await execFileAsync('xcrun', ['--show-sdk-path'], {
+      shell: false,
+      timeout: 5000,
+    });
+    const sdk = stdout.trim();
+    return sdk && fs.existsSync(sdk) ? sdk : null;
+  } catch {
+    return null;
+  }
+}
+
+function escapeAppleScriptString(str) {
+  return str.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+}
+
+async function buildMacIconSet(pngSrc, resourcesDir) {
+  if (!fs.existsSync(pngSrc)) return 'AppIcon.png';
+  fs.copyFileSync(pngSrc, path.join(resourcesDir, 'AppIcon.png'));
+  try {
+    const iconsetDir = path.join(os.tmpdir(), `latrl-${Date.now()}.iconset`);
+    fs.mkdirSync(iconsetDir, { recursive: true });
+    const iconSizes = [
+      [16, 'icon_16x16.png'],
+      [32, 'icon_16x16@2x.png'],
+      [32, 'icon_32x32.png'],
+      [64, 'icon_32x32@2x.png'],
+      [128, 'icon_128x128.png'],
+      [256, 'icon_128x128@2x.png'],
+      [256, 'icon_256x256.png'],
+      [512, 'icon_256x256@2x.png'],
+      [512, 'icon_512x512.png'],
+      [1024, 'icon_512x512@2x.png'],
+    ];
+    for (const [sz, name] of iconSizes) {
+      await execFileAsync(
+        'sips',
+        ['-z', String(sz), String(sz), pngSrc, '--out', path.join(iconsetDir, name)],
+        { shell: false, timeout: 10000 }
+      );
+    }
+    const icnsPath = path.join(resourcesDir, 'AppIcon.icns');
+    await execFileAsync(
+      'iconutil',
+      ['-c', 'icns', iconsetDir, '-o', icnsPath],
+      { shell: false, timeout: 10000 }
+    );
+    fs.rmSync(iconsetDir, { recursive: true, force: true });
+    return 'AppIcon';
+  } catch {
+    return 'AppIcon.png';
+  }
+}
+
 async function installMacApp() {
   const systemAppsDir = '/Applications';
   const userAppsDir = path.join(os.homedir(), 'Applications');
@@ -184,50 +284,65 @@ async function installMacApp() {
     }
   }
 
-  fs.mkdirSync(macosDir, { recursive: true });
-  fs.mkdirSync(resourcesDir, { recursive: true });
+  // Recreate bundle cleanly so stale _CodeSignature or outdated resources never linger
+  try {
+    if (fs.existsSync(bundleDir)) {
+      fs.rmSync(bundleDir, { recursive: true, force: true });
+    }
+  } catch {
+    // Non-fatal: overwrite files in place if removal is blocked
+  }
 
   const launcherScriptPath = path.join(projectRoot, 'scripts', 'desktop-launcher.mjs');
   const nodePath = process.execPath;
+  const nodeBinDir = path.dirname(nodePath);
   const binPath = path.join(macosDir, 'LATRL');
   const nativeMarkerPath = path.join(resourcesDir, 'native-app');
 
-  // Write runtime config used by the native macOS WKWebView app
-  const launcherConfig = {
-    nodePath,
-    projectRoot,
-    port: Number(process.env.PORT) || 3000,
-  };
-  fs.writeFileSync(
-    path.join(resourcesDir, 'launcher-config.json'),
-    JSON.stringify(launcherConfig, null, 2) + '\n',
-    'utf-8'
-  );
+  // Detect native CPU arch & explicit minimum macOS deployment target.
+  // Passing -target prevents swiftc from stamping LC_BUILD_VERSION minos with a
+  // newer Command Line Tools SDK version than the user's running macOS (which
+  // triggers Launch Services error -10825 / kLSIncompatibleSystemVersionErr).
+  const { minMacOs, targetTriple } = await detectMacBuildTarget();
 
-  // Try compiling a true native macOS Cocoa + WKWebView binary so LATRL opens
-  // as its own standalone macOS app (with LATRL Dock icon & menu bar, not Chrome).
+  // Tier 1: Compile a native macOS Cocoa + WKWebView binary (runs as its own
+  // standalone macOS app with LATRL Dock icon & menu bar, without Chrome).
+  // Check xcode-select first so we never trigger a GUI prompt on Macs without CLT.
   const swiftSrcPath = path.join(projectRoot, 'scripts', 'macos', 'LatrlApp.swift');
   let builtNativeApp = false;
-  if (fs.existsSync(swiftSrcPath)) {
+  let builtOsaApp = false;
+  let bundleExecutable = 'LATRL';
+
+  if (fs.existsSync(swiftSrcPath) && (await hasXcodeCommandLineTools())) {
     const tmpBinPath = path.join(os.tmpdir(), `latrl-bin-${Date.now()}`);
     try {
-      await execFileAsync(
-        'swiftc',
-        [
-          '-O',
-          '-swift-version',
-          '5',
-          '-framework',
-          'Cocoa',
-          '-framework',
-          'WebKit',
-          swiftSrcPath,
-          '-o',
-          tmpBinPath,
-        ],
-        { shell: false, timeout: 60000 }
-      );
+      const sdkPath = await resolveMacSdkPath();
+      const swiftArgs = [
+        '-O',
+        '-swift-version',
+        '5',
+        '-target',
+        targetTriple,
+        ...(sdkPath ? ['-sdk', sdkPath] : []),
+        '-framework',
+        'Cocoa',
+        '-framework',
+        'WebKit',
+        swiftSrcPath,
+        '-o',
+        tmpBinPath,
+      ];
+      await execFileAsync('swiftc', swiftArgs, {
+        shell: false,
+        timeout: 60000,
+        env: {
+          ...process.env,
+          MACOSX_DEPLOYMENT_TARGET: minMacOs,
+        },
+      });
       if (fs.existsSync(tmpBinPath)) {
+        fs.mkdirSync(macosDir, { recursive: true });
+        fs.mkdirSync(resourcesDir, { recursive: true });
         fs.copyFileSync(tmpBinPath, binPath);
         fs.chmodSync(binPath, 0o755);
         fs.rmSync(tmpBinPath, { force: true });
@@ -243,10 +358,55 @@ async function installMacApp() {
     }
   }
 
-  // Fallback if swiftc / Xcode Command Line Tools are not installed:
-  // launch desktop-launcher.mjs with LATRL_FROM_APP_BUNDLE=1 so it opens a
-  // dedicated frameless app window (using an isolated profile dir, never a Chrome tab).
+  // Tier 2: Universal AppleScript Mach-O app via built-in /usr/bin/osacompile.
+  // Works on every Apple Silicon and Intel Mac even without Xcode CLT, produces
+  // a real Universal Mach-O applet that Launch Services always accepts, and
+  // launches LATRL in an isolated standalone browser app window.
   if (!builtNativeApp) {
+    try {
+      const shellCmd = `export PATH="${nodeBinDir}:/opt/homebrew/bin:/usr/local/bin:$PATH"; export LATRL_FROM_APP_BUNDLE=1; "${nodePath}" "${launcherScriptPath}" >/dev/null 2>&1 &`;
+      const appleScript = `do shell script "${escapeAppleScriptString(shellCmd)}"\n`;
+      const tmpScriptPath = path.join(os.tmpdir(), `latrl-launcher-${Date.now()}.applescript`);
+      fs.writeFileSync(tmpScriptPath, appleScript, 'utf-8');
+      try {
+        fs.mkdirSync(appsDir, { recursive: true });
+        await execFileAsync('osacompile', ['-o', bundleDir, tmpScriptPath], {
+          shell: false,
+          timeout: 15000,
+        });
+        builtOsaApp = fs.existsSync(path.join(macosDir, 'applet'));
+        if (builtOsaApp) {
+          bundleExecutable = 'applet';
+        }
+      } finally {
+        try {
+          fs.rmSync(tmpScriptPath, { force: true });
+        } catch {
+          // Ignore
+        }
+      }
+    } catch {
+      builtOsaApp = false;
+    }
+  }
+
+  fs.mkdirSync(macosDir, { recursive: true });
+  fs.mkdirSync(resourcesDir, { recursive: true });
+
+  // Write runtime config used by the native macOS WKWebView app
+  const launcherConfig = {
+    nodePath,
+    projectRoot,
+    port: Number(process.env.PORT) || 3000,
+  };
+  fs.writeFileSync(
+    path.join(resourcesDir, 'launcher-config.json'),
+    JSON.stringify(launcherConfig, null, 2) + '\n',
+    'utf-8'
+  );
+
+  // Tier 3: Plain shell launcher fallback if neither swiftc nor osacompile succeeded.
+  if (!builtNativeApp && !builtOsaApp) {
     try {
       if (fs.existsSync(nativeMarkerPath)) fs.unlinkSync(nativeMarkerPath);
     } catch {
@@ -254,7 +414,7 @@ async function installMacApp() {
     }
     const binScript = [
       '#!/bin/bash',
-      'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"',
+      `export PATH="${nodeBinDir}:/opt/homebrew/bin:/usr/local/bin:$PATH"`,
       'export LATRL_FROM_APP_BUNDLE=1',
       `"${nodePath}" "${launcherScriptPath}" >/dev/null 2>&1 &`,
       '',
@@ -264,50 +424,28 @@ async function installMacApp() {
 
   // Build native multi-resolution .icns using built-in macOS sips + iconutil
   const pngSrc = path.join(projectRoot, 'public', 'pwa-512x512.png');
-  let iconFileName = 'AppIcon.png';
-  if (fs.existsSync(pngSrc)) {
-    fs.copyFileSync(pngSrc, path.join(resourcesDir, 'AppIcon.png'));
+  const iconFileName = await buildMacIconSet(pngSrc, resourcesDir);
+  if (builtOsaApp && iconFileName === 'AppIcon') {
     try {
-      const iconsetDir = path.join(os.tmpdir(), `latrl-${Date.now()}.iconset`);
-      fs.mkdirSync(iconsetDir, { recursive: true });
-      const iconSizes = [
-        [16, 'icon_16x16.png'],
-        [32, 'icon_16x16@2x.png'],
-        [32, 'icon_32x32.png'],
-        [64, 'icon_32x32@2x.png'],
-        [128, 'icon_128x128.png'],
-        [256, 'icon_128x128@2x.png'],
-        [256, 'icon_256x256.png'],
-        [512, 'icon_256x256@2x.png'],
-        [512, 'icon_512x512.png'],
-        [1024, 'icon_512x512@2x.png'],
-      ];
-      for (const [sz, name] of iconSizes) {
-        await execFileAsync(
-          'sips',
-          ['-z', String(sz), String(sz), pngSrc, '--out', path.join(iconsetDir, name)],
-          { shell: false, timeout: 10000 }
-        );
-      }
-      await execFileAsync(
-        'iconutil',
-        ['-c', 'icns', iconsetDir, '-o', path.join(resourcesDir, 'AppIcon.icns')],
-        { shell: false, timeout: 10000 }
+      fs.copyFileSync(
+        path.join(resourcesDir, 'AppIcon.icns'),
+        path.join(resourcesDir, 'applet.icns')
       );
-      fs.rmSync(iconsetDir, { recursive: true, force: true });
-      iconFileName = 'AppIcon';
     } catch {
-      iconFileName = 'AppIcon.png';
+      // Non-fatal
     }
   }
 
   // Note: Never set LSUIElement=true, as it hides the app from Launchpad / App Drawer and Dock.
+  const plistMinOs = builtNativeApp ? minMacOs : '10.15';
   const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
   <key>CFBundleExecutable</key>
-  <string>LATRL</string>
+  <string>${bundleExecutable}</string>
   <key>CFBundleIdentifier</key>
   <string>com.latrl.workspace</string>
   <key>CFBundleName</key>
@@ -318,12 +456,16 @@ async function installMacApp() {
   <string>${iconFileName}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
+  <key>CFBundleSignature</key>
+  <string>????</string>
   <key>CFBundleVersion</key>
   <string>0.1.0</string>
   <key>CFBundleShortVersionString</key>
   <string>0.1.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>
   <key>LSMinimumSystemVersion</key>
-  <string>12.0</string>
+  <string>${plistMinOs}</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSAppTransportSecurity</key>
@@ -337,14 +479,26 @@ async function installMacApp() {
   const plistPath = path.join(contentsDir, 'Info.plist');
   fs.writeFileSync(plistPath, infoPlist, 'utf-8');
 
-  // Ad-hoc sign the bundle so macOS Gatekeeper & Launchpad trust the native binary cleanly
+  // Clear any quarantine extended attributes before signing & registering
   try {
-    await execFileAsync('codesign', ['--force', '--deep', '--sign', '-', bundleDir], {
+    await execFileAsync('xattr', ['-cr', bundleDir], {
       shell: false,
-      timeout: 15000,
+      timeout: 5000,
     });
   } catch {
-    // Non-fatal if codesign is unavailable
+    // Non-fatal
+  }
+
+  // Ad-hoc sign real Mach-O bundles so macOS Gatekeeper & Launchpad trust them cleanly
+  if (builtNativeApp || builtOsaApp) {
+    try {
+      await execFileAsync('codesign', ['--force', '--deep', '--sign', '-', bundleDir], {
+        shell: false,
+        timeout: 15000,
+      });
+    } catch {
+      // Non-fatal if codesign is unavailable
+    }
   }
 
   // Touch bundle & register immediately with macOS LaunchServices so Launchpad,
