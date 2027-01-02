@@ -131,7 +131,13 @@ main() {
   node "$INSTALL_DIR/scripts/install-app.mjs" --no-prompt </dev/null
 
   step "Restarting LATRL with latest updates..."
-  local PID_FILE="${TMPDIR:-/tmp}/latrl-server.pid"
+  if [ "$(uname -s)" = "Darwin" ]; then
+    osascript -e 'tell application id "com.latrl.workspace" to quit' >/dev/null 2>&1 || true
+    sleep 0.4
+  fi
+
+  local PID_FILE="${TMPDIR:-/tmp}"
+  PID_FILE="${PID_FILE%/}/latrl-server.pid"
   if [ -f "$PID_FILE" ]; then
     local OLD_PID
     OLD_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
@@ -140,10 +146,21 @@ main() {
       sleep 0.3
     fi
   fi
-  nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
+
+  if [ "$(uname -s)" = "Darwin" ]; then
+    if [ -d "/Applications/LATRL.app" ]; then
+      open -a "/Applications/LATRL.app"
+    elif [ -d "$HOME/Applications/LATRL.app" ]; then
+      open -a "$HOME/Applications/LATRL.app"
+    else
+      nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
+    fi
+  else
+    nohup node "$INSTALL_DIR/scripts/desktop-launcher.mjs" </dev/null >/dev/null 2>&1 &
+  fi
 
   echo ""
-  echo "LATRL is ready! Open it anytime from Applications / Spotlight or your app launcher."
+  echo "LATRL is ready! Open it anytime from Applications, Launchpad, or Spotlight."
   echo "Tip: Run this same one-line command again whenever you want to update."
   echo ""
 }

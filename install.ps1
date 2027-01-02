@@ -81,10 +81,32 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
 
 Push-Location $InstallDir
 try {
-  Write-Step 'Installing packages...'
-  & npm install --registry=https://registry.npmjs.org/ --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) {
-    throw 'npm install failed.'
+  Write-Step 'Installing packages from https://registry.npmjs.org/...'
+  $tmpNpmDir = Join-Path ([System.IO.Path]::GetTempPath()) ("latrl-npm-" + [System.Guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $tmpNpmDir -Force | Out-Null
+  $tmpUserNpmrc = Join-Path $tmpNpmDir 'user.npmrc'
+  $tmpGlobalNpmrc = Join-Path $tmpNpmDir 'global.npmrc'
+  Set-Content -Path $tmpUserNpmrc -Value '' -Encoding ASCII
+  Set-Content -Path $tmpGlobalNpmrc -Value '' -Encoding ASCII
+
+  $savedNpmEnv = @{}
+  foreach ($item in Get-ChildItem Env:) {
+    if ($item.Name -match '^npm_config_') {
+      $savedNpmEnv[$item.Name] = $item.Value
+      Remove-Item "Env:$($item.Name)" -ErrorAction SilentlyContinue
+    }
+  }
+
+  try {
+    & npm install "--userconfig=$tmpUserNpmrc" "--globalconfig=$tmpGlobalNpmrc" '--registry=https://registry.npmjs.org/' --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) {
+      throw 'npm install failed.'
+    }
+  } finally {
+    foreach ($k in $savedNpmEnv.Keys) {
+      Set-Item "Env:$k" $savedNpmEnv[$k]
+    }
+    Remove-Item -Path $tmpNpmDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 
   # Prompt for Gemini API key once if not already saved in .env

@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ArrowUpLeft,
   Check,
+  Copy,
   CornerDownRight,
   Download,
   FileText,
@@ -89,6 +90,7 @@ export function MessageItem({
   onOpenBillingGuide,
 }: MessageItemProps) {
   const [justPublished, setJustPublished] = useState(false);
+  const [copiedMessage, setCopiedMessage] = useState(false);
 
   const isUser = message.role === 'user';
   const isCompact = variant !== 'main';
@@ -101,6 +103,31 @@ export function MessageItem({
   }, [isUser, message.content]);
 
   const primaryArtifact = artifacts[artifacts.length - 1] ?? null;
+
+  const canCopyMessage = message.content.trim().length > 0;
+
+  const handleCopyMessage = async () => {
+    if (!canCopyMessage) return;
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessage(true);
+      window.setTimeout(() => setCopiedMessage(false), 1600);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = message.content;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        setCopiedMessage(true);
+        window.setTimeout(() => setCopiedMessage(false), 1600);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+  };
 
   const handlePublish = () => {
     if (!onPublishToMain) return;
@@ -496,6 +523,32 @@ export function MessageItem({
                 <>
                   <ArrowUpLeft className="h-3.5 w-3.5 text-tm-text-subtle" />
                   <span>Publish to main</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {canCopyMessage && (
+            <button
+              type="button"
+              onClick={handleCopyMessage}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent whitespace-nowrap shrink-0 ${
+                copiedMessage
+                  ? 'bg-tm-accent-soft text-tm-accent-text'
+                  : 'text-tm-text-muted hover:bg-tm-hover hover:text-tm-text'
+              }`}
+              title="Copy message"
+              aria-label="Copy message"
+            >
+              {copiedMessage ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-tm-accent-text" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-tm-text-subtle" />
+                  <span>Copy</span>
                 </>
               )}
             </button>

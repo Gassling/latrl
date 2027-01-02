@@ -1,5 +1,4 @@
 import {
-  ArrowUp,
   Check,
   ChevronDown,
   Code2,
@@ -90,10 +89,10 @@ export function Composer({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const minHeight = compact ? 38 : 48;
-    const maxHeight = compact ? 140 : 196;
+    const minHeight = 24;
+    const maxHeight = 160;
     el.style.height = `${Math.max(minHeight, Math.min(el.scrollHeight, maxHeight))}px`;
-  }, [value, compact]);
+  }, [value]);
 
   useEffect(() => {
     if (autoFocusKey && textareaRef.current) {
@@ -230,11 +229,7 @@ export function Composer({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`rounded-2xl border bg-tm-elevated transition-all duration-150 ${
-        compact
-          ? 'shadow-[0_1px_4px_rgba(15,23,42,0.04)]'
-          : 'tm-shadow-composer'
-      } focus-within:border-tm-accent focus-within:ring-2 focus-within:ring-tm-accent/15 ${
+      className={`rounded-2xl border bg-tm-elevated transition-all duration-150 tm-shadow-composer focus-within:border-tm-accent focus-within:ring-2 focus-within:ring-tm-accent/15 ${
         isDragOver
           ? 'border-tm-accent ring-2 ring-tm-accent/25'
           : isSpecialMode
@@ -356,8 +351,8 @@ export function Composer({
         </div>
       )}
 
-      {/* Top Tier: Spacious, unobstructed writing canvas */}
-      <div className={compact ? 'px-3.5 pt-2.5 pb-1' : 'px-4 pt-3.5 pb-1.5'}>
+      {/* Top Tier: Slim, consistent writing canvas */}
+      <div className="px-3.5 pt-2.5 pb-1">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -368,20 +363,12 @@ export function Composer({
           disabled={disabled}
           placeholder={placeholder}
           aria-label={placeholder}
-          className={`w-full resize-none bg-transparent text-tm-text placeholder:text-tm-text-subtle outline-none tm-scroll ${
-            compact
-              ? 'min-h-[38px] max-h-[140px] text-[14px] leading-6'
-              : 'min-h-[48px] max-h-[196px] text-[15px] leading-6'
-          }`}
+          className="block w-full resize-none bg-transparent text-[14.5px] leading-[1.45] text-tm-text placeholder:text-tm-text-subtle outline-none tm-scroll min-h-[24px] max-h-[160px]"
         />
       </div>
 
-      {/* Bottom Tier: Balanced Action Bar */}
-      <div
-        className={`flex items-center justify-between gap-2 ${
-          compact ? 'px-2.5 pb-2.5 pt-1' : 'px-3 pb-3 pt-1'
-        }`}
-      >
+      {/* Bottom Tier: Compact Action Bar */}
+      <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-0.5">
         {/* Left Controls: Attach + Mode Toggles */}
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -390,16 +377,16 @@ export function Composer({
             disabled={disabled || isStreaming}
             aria-label="Attach files or images"
             title="Attach files or images"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-tm-border bg-tm-surface text-tm-text-muted transition-colors hover:border-tm-border-strong hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-tm-border bg-tm-surface text-tm-text-muted transition-colors hover:border-tm-border-strong hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
           </button>
 
           {onChangeMode && (
             <>
               <span
                 aria-hidden="true"
-                className="mx-1 h-4 w-px shrink-0 bg-tm-border"
+                className="mx-1 h-3.5 w-px shrink-0 bg-tm-border"
               />
 
               <button
@@ -411,7 +398,7 @@ export function Composer({
                     ? 'Build mode active: generates runnable code with live preview'
                     : 'Build runnable code with live preview'
                 }
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
+                className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
                   mode === 'build'
                     ? 'border-tm-accent-border bg-tm-accent-soft text-tm-accent-text hover:bg-tm-accent-soft-hover'
                     : 'border-transparent bg-transparent text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text'
@@ -430,7 +417,7 @@ export function Composer({
                     ? 'Image mode active: Nano Banana (with automatic free-tier fallback)'
                     : 'Generate images with Nano Banana'
                 }
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
+                className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
                   mode === 'image'
                     ? 'border-tm-accent-border bg-tm-accent-soft text-tm-accent-text hover:bg-tm-accent-soft-hover'
                     : 'border-transparent bg-transparent text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text'
@@ -468,7 +455,7 @@ export function Composer({
                     aria-haspopup="listbox"
                     aria-expanded={openMenu === 'model'}
                     title={`Model: ${activeModelDef.name} (${activeModelDef.id})`}
-                    className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap shrink-0 ${
+                    className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap shrink-0 ${
                       openMenu === 'model'
                         ? 'border-tm-border-strong bg-tm-hover text-tm-text'
                         : 'border-transparent text-tm-text-muted hover:bg-tm-hover hover:text-tm-text'
@@ -554,7 +541,7 @@ export function Composer({
                     aria-haspopup="listbox"
                     aria-expanded={openMenu === 'effort'}
                     title={`Thinking effort: ${activeEffortDetail.label} — ${activeEffortDetail.description}`}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap shrink-0 ${
+                    className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap shrink-0 ${
                       openMenu === 'effort'
                         ? 'border-tm-border-strong bg-tm-hover text-tm-text'
                         : 'border-transparent text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text'
@@ -619,31 +606,16 @@ export function Composer({
             </>
           )}
 
-          {/* Primary Send / Stop Button */}
-          {isStreaming && onStop ? (
+          {/* Stop button shown only while a response is actively streaming (Enter submits messages) */}
+          {isStreaming && onStop && (
             <button
               type="button"
               onClick={onStop}
-              className="ml-0.5 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-tm-text text-tm-bg transition-all duration-150 hover:opacity-85 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent"
+              className="ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-tm-text text-tm-bg transition-all duration-150 hover:opacity-85 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent"
               aria-label="Stop generating"
               title="Stop generating"
             >
-              <Square className="h-3.5 w-3.5 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!canSend}
-              className={`ml-0.5 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent ${
-                canSend
-                  ? 'bg-tm-accent text-tm-accent-fg shadow-[0_1px_3px_rgba(0,0,0,0.14)] hover:bg-tm-accent-hover active:scale-[0.95]'
-                  : 'bg-tm-surface-2 text-tm-text-subtle cursor-not-allowed'
-              }`}
-              aria-label="Send message"
-              title="Send message"
-            >
-              <ArrowUp className="h-4 w-4" />
+              <Square className="h-3 w-3 fill-current" />
             </button>
           )}
         </div>

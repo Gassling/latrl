@@ -1,9 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runPublicNpmInstallSync } from './npm-public.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,26 +37,6 @@ async function isServerReady() {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function resolveNpmInvocation() {
-  const npmCliCandidates = [
-    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.resolve(
-      path.dirname(process.execPath),
-      '..',
-      'lib',
-      'node_modules',
-      'npm',
-      'bin',
-      'npm-cli.js'
-    ),
-  ];
-  const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
-  if (npmCli) {
-    return { cmd: process.execPath, prefixArgs: [npmCli] };
-  }
-  return { cmd: 'npm', prefixArgs: [] };
 }
 
 function getStandaloneBrowserCandidates() {
@@ -126,11 +107,7 @@ function ensureDependenciesInstalled() {
   const missing = requiredFiles.some((file) => !fs.existsSync(file));
   if (!missing) return;
 
-  const { cmd, prefixArgs } = resolveNpmInvocation();
-  execFileSync(cmd, [...prefixArgs, 'install'], {
-    cwd: projectRoot,
-    shell: false,
-    windowsHide: true,
+  runPublicNpmInstallSync(projectRoot, {
     timeout: 180000,
     stdio: 'ignore',
   });
@@ -172,21 +149,69 @@ function startBackgroundServer() {
   child.unref();
 }
 
+function findNativeMacAppBundle() {
+  if (process.platform !== 'darwin') return null;
+  const candidates = [
+    '/Applications/LATRL.app',
+    path.join(os.homedir(), 'Applications', 'LATRL.app'),
+  ];
+  for (const bundleDir of candidates) {
+    if (fs.existsSync(path.join(bundleDir, 'Contents', 'Resources', 'native-app'))) {
+      return bundleDir;
+    }
+  }
+  return null;
+}
+
 function openStandaloneWindow(targetUrl) {
+  // On macOS, prefer the native WKWebView LATRL.app bundle unless we were
+  // already invoked by a fallback LATRL.app bundle shell script.
+  if (process.platform === 'darwin' && process.env.LATRL_FROM_APP_BUNDLE !== '1') {
+    const nativeBundle = findNativeMacAppBundle();
+    if (nativeBundle && targetUrl.startsWith(`http://localhost:${port}`)) {
+      const child = spawn('open', ['-a', nativeBundle], {
+        shell: false,
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+      return;
+    }
+  }
+
   const browserPath = getStandaloneBrowserCandidates().find((candidate) =>
     fs.existsSync(candidate)
   );
 
   if (browserPath) {
-    const child = spawn(
-      browserPath,
-      [`--app=${targetUrl}`, '--new-window', '--class=LATRL'],
-      {
-        shell: false,
-        detached: true,
-        stdio: 'ignore',
+    const browserArgs = [`--app=${targetUrl}`, '--new-window', '--class=LATRL'];
+    if (process.platform === 'darwin') {
+      // On macOS, Chrome/Edge/Brave ignore --app when forwarding to an already
+      // running default profile. A dedicated LATRL profile guarantees a clean
+      // standalone app window with persistent localStorage.
+      const profileDir = path.join(
+        os.homedir(),
+        'Library',
+        'Application Support',
+        'LATRL',
+        'browser-profile'
+      );
+      try {
+        fs.mkdirSync(profileDir, { recursive: true });
+        browserArgs.unshift(
+          `--user-data-dir=${profileDir}`,
+          '--no-first-run',
+          '--no-default-browser-check'
+        );
+      } catch {
+        // Fall back to default flags if profile directory cannot be created
       }
-    );
+    }
+    const child = spawn(browserPath, browserArgs, {
+      shell: false,
+      detached: true,
+      stdio: 'ignore',
+    });
     child.unref();
     return;
   }

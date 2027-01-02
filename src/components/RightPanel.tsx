@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowLeft,
   ArrowUpRight,
   Check,
   Code2,
@@ -8,6 +10,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Pin,
   PinOff,
@@ -15,7 +18,14 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { TextModelId, ThinkingEffort } from '../types/models';
 import {
   ImageAspectRatio,
@@ -23,6 +33,7 @@ import {
   MessageAttachment,
   MessageImage,
   RightPanelState,
+  ThreadSummary,
 } from '../types/threadmind';
 import { buildSandboxedSrcDoc, PreviewArtifact } from '../utils/artifacts';
 import { PendingAttachment } from '../utils/attachments';
@@ -120,6 +131,10 @@ interface RightPanelProps {
   onChangeModel: (model: TextModelId) => void;
   thinkingEffort: ThinkingEffort;
   onChangeThinkingEffort: (effort: ThinkingEffort) => void;
+  // Threads index & switcher props
+  threadSummaries: ThreadSummary[];
+  onOpenThread: (parentMessageId: string) => void;
+  onShowAllThreads: () => void;
   // Pinned & shared media/message props
   pinnedMessages: Message[];
   imageCache: Record<string, string>;
@@ -133,6 +148,27 @@ interface RightPanelProps {
   searchMatchIds?: Set<string>;
   activeSearchMatchId?: string | null;
   disableThreadAutoFocus?: boolean;
+}
+
+const READING_WIDTH_STORAGE_KEY = 'latrl.panelWidth.reading';
+const PREVIEW_WIDTH_STORAGE_KEY = 'latrl.panelWidth.preview';
+const DEFAULT_READING_WIDTH = 396;
+const DEFAULT_PREVIEW_WIDTH = 500;
+const MIN_PANEL_WIDTH = 320;
+const MAX_PANEL_WIDTH = 780;
+
+function readSavedPanelWidth(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed >= MIN_PANEL_WIDTH && parsed <= MAX_PANEL_WIDTH) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return fallback;
 }
 
 export function RightPanel({
@@ -157,6 +193,9 @@ export function RightPanel({
   onChangeModel,
   thinkingEffort,
   onChangeThinkingEffort,
+  threadSummaries,
+  onOpenThread,
+  onShowAllThreads,
   pinnedMessages,
   imageCache,
   onTogglePin,
@@ -170,11 +209,31 @@ export function RightPanel({
   activeSearchMatchId,
   disableThreadAutoFocus = false,
 }: RightPanelProps) {
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const threadBottomRef = useRef<HTMLDivElement | null>(null);
+  const [showThreadScrollDown, setShowThreadScrollDown] = useState(false);
   const [previewTab, setPreviewTab] = useState<'preview' | 'code'>('preview');
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  // Resizable panel widths (remembered separately for reading vs visual panels)
+  const [readingWidth, setReadingWidth] = useState<number>(() =>
+    readSavedPanelWidth(READING_WIDTH_STORAGE_KEY, DEFAULT_READING_WIDTH)
+  );
+  const [previewWidth, setPreviewWidth] = useState<number>(() =>
+    readSavedPanelWidth(PREVIEW_WIDTH_STORAGE_KEY, DEFAULT_PREVIEW_WIDTH)
+  );
+  const [isResizing, setIsResizing] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsDesktopViewport(window.innerWidth >= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const previewArtifact =
     panelState.mode === 'preview' ? panelState.artifact : null;
@@ -200,13 +259,103 @@ export function RightPanel({
   useEffect(() => {
     if (panelState.mode === 'thread' && !highlightedMessageId) {
       threadBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      setShowThreadScrollDown(false);
     }
   }, [panelState.mode, threadReplies.length, highlightedMessageId]);
+
+  const handleThreadScroll = useCallback(() => {
+    const el = threadScrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowThreadScrollDown(distance > 180);
+  }, []);
+
+  const scrollThreadToBottom = useCallback(() => {
+    threadBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setShowThreadScrollDown(false);
+  }, []);
+
+  const isVisualPanel =
+    panelState.mode === 'preview' || panelState.mode === 'image';
+
+  const handleResizePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || window.innerWidth < 768) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = isVisualPanel ? previewWidth : readingWidth;
+      if (previewExpanded) {
+        setPreviewExpanded(false);
+      }
+      setIsResizing(true);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+
+      let latestWidth = startWidth;
+      const handleMove = (moveEvent: PointerEvent) => {
+        const delta = startX - moveEvent.clientX;
+        const maxAllowed = Math.min(
+          MAX_PANEL_WIDTH,
+          Math.max(MIN_PANEL_WIDTH, window.innerWidth - 360)
+        );
+        latestWidth = Math.round(
+          Math.min(maxAllowed, Math.max(MIN_PANEL_WIDTH, startWidth + delta))
+        );
+        if (isVisualPanel) {
+          setPreviewWidth(latestWidth);
+        } else {
+          setReadingWidth(latestWidth);
+        }
+      };
+
+      const handleUp = () => {
+        setIsResizing(false);
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleUp);
+        try {
+          localStorage.setItem(
+            isVisualPanel ? PREVIEW_WIDTH_STORAGE_KEY : READING_WIDTH_STORAGE_KEY,
+            String(latestWidth)
+          );
+        } catch {
+          // Ignore storage write errors
+        }
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
+    },
+    [isVisualPanel, previewExpanded, previewWidth, readingWidth]
+  );
+
+  const handleResetWidth = useCallback(() => {
+    setPreviewExpanded(false);
+    if (isVisualPanel) {
+      setPreviewWidth(DEFAULT_PREVIEW_WIDTH);
+      try {
+        localStorage.removeItem(PREVIEW_WIDTH_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    } else {
+      setReadingWidth(DEFAULT_READING_WIDTH);
+      try {
+        localStorage.removeItem(READING_WIDTH_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    }
+  }, [isVisualPanel]);
 
   if (panelState.mode === 'closed') {
     return null;
   }
 
+  const isThreadsListMode = panelState.mode === 'threads';
   const isThreadMode = panelState.mode === 'thread';
   const isPinnedMode = panelState.mode === 'pinned';
   const isPreviewMode = panelState.mode === 'preview';
@@ -253,20 +402,34 @@ export function RightPanel({
     URL.revokeObjectURL(url);
   };
 
+  const activeDesktopWidth = isVisualPanel ? previewWidth : readingWidth;
+  const clampedDesktopWidth =
+    typeof window !== 'undefined'
+      ? Math.min(
+          activeDesktopWidth,
+          Math.max(MIN_PANEL_WIDTH, window.innerWidth - 360)
+        )
+      : activeDesktopWidth;
+
   const desktopWidthClass =
-    isPreviewMode || isImageMode
-      ? previewExpanded
-        ? 'md:w-[56vw] md:max-w-[820px]'
-        : 'md:w-[400px] lg:w-[460px] xl:w-[540px]'
-      : 'md:w-[340px] lg:w-[376px] xl:w-[420px]';
+    (isPreviewMode || isImageMode) && previewExpanded
+      ? 'md:w-[56vw] md:max-w-[820px]'
+      : '';
+
+  const desktopInlineStyle =
+    isDesktopViewport && !((isPreviewMode || isImageMode) && previewExpanded)
+      ? { width: `${clampedDesktopWidth}px` }
+      : undefined;
 
   const panelKey = isThreadMode
     ? `thread-${panelState.parentMessageId}`
-    : isPreviewMode
-      ? `preview-${panelState.messageId}`
-      : isImageMode
-        ? `image-${panelState.messageId}`
-        : 'pinned';
+    : isThreadsListMode
+      ? 'threads-index'
+      : isPreviewMode
+        ? `preview-${panelState.messageId}`
+        : isImageMode
+          ? `image-${panelState.messageId}`
+          : 'pinned';
 
   return (
     <>
@@ -279,32 +442,67 @@ export function RightPanel({
 
       <aside
         key={panelKey}
+        style={desktopInlineStyle}
         aria-label={
           isThreadMode
             ? 'Thread panel'
-            : isPreviewMode
-              ? 'Live preview panel'
-              : isImageMode
-                ? 'Image preview panel'
-                : 'Pinned context panel'
+            : isThreadsListMode
+              ? 'All threads panel'
+              : isPreviewMode
+                ? 'Live preview panel'
+                : isImageMode
+                  ? 'Image preview panel'
+                  : 'Pinned context panel'
         }
-        className={`animate-panel-in fixed inset-y-0 right-0 z-40 flex h-full w-full max-w-[540px] flex-col border-l border-tm-border bg-tm-bg shadow-xl md:static md:z-auto md:max-w-none md:shrink-0 md:shadow-none ${desktopWidthClass}`}
+        className={`animate-panel-in fixed inset-y-0 right-0 z-40 flex h-full w-full max-w-[540px] flex-col border-l border-tm-border bg-tm-bg shadow-xl md:relative md:z-auto md:max-w-none md:shrink-0 md:shadow-none ${desktopWidthClass}`}
       >
+        {/* Subtle desktop resize handle along left edge (double-click resets width) */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize side panel"
+          title="Drag to resize · Double-click to reset"
+          onPointerDown={handleResizePointerDown}
+          onDoubleClick={handleResetWidth}
+          className="group/resizer hidden md:block absolute -left-1.5 inset-y-0 z-30 w-3 cursor-col-resize select-none"
+        >
+          <div
+            className={`mx-auto h-full w-[2px] transition-colors duration-150 ${
+              isResizing
+                ? 'bg-tm-accent'
+                : 'bg-transparent group-hover/resizer:bg-tm-accent/65'
+            }`}
+          />
+        </div>
+
         {/* Single-purpose Header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-tm-border bg-tm-bg/85 px-4 backdrop-blur-md sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
+            {isThreadMode && threadSummaries.length >= 2 && (
+              <button
+                type="button"
+                onClick={onShowAllThreads}
+                className="-ml-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-tm-text-subtle transition-colors hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent"
+                aria-label="All threads"
+                title="All threads"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
+            )}
             <h2 className="truncate font-display text-[15px] font-semibold tracking-tight text-tm-text">
               {isThreadMode
                 ? 'Thread'
-                : isPreviewMode
-                  ? previewArtifact?.title || 'Live preview'
-                  : isImageMode
-                    ? inspectedImage?.usedFallback
-                      ? 'Vector illustration'
-                      : 'Generated image'
-                    : 'Pinned context'}
+                : isThreadsListMode
+                  ? 'Threads'
+                  : isPreviewMode
+                    ? previewArtifact?.title || 'Live preview'
+                    : isImageMode
+                      ? inspectedImage?.usedFallback
+                        ? 'Vector illustration'
+                        : 'Generated image'
+                      : 'Pinned context'}
             </h2>
-            {(isThreadMode || isPinnedMode) && (
+            {(isThreadMode || isThreadsListMode || isPinnedMode) && (
               <>
                 <span aria-hidden="true" className="text-tm-border-strong text-xs">
                   ·
@@ -312,7 +510,9 @@ export function RightPanel({
                 <span className="text-[12.5px] text-tm-text-subtle tabular-nums whitespace-nowrap">
                   {isThreadMode
                     ? `${threadReplies.length} ${threadReplies.length === 1 ? 'reply' : 'replies'}`
-                    : `${pinnedMessages.length} ${pinnedMessages.length === 1 ? 'item' : 'items'}`}
+                    : isThreadsListMode
+                      ? `${threadSummaries.length} ${threadSummaries.length === 1 ? 'thread' : 'threads'}`
+                      : `${pinnedMessages.length} ${pinnedMessages.length === 1 ? 'item' : 'items'}`}
                 </span>
               </>
             )}
@@ -428,73 +628,199 @@ export function RightPanel({
           </div>
         </header>
 
+        {/* ALL THREADS INDEX VIEW */}
+        {isThreadsListMode && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="shrink-0 border-b border-tm-border px-5 py-3 text-[13px] leading-relaxed text-tm-text-subtle">
+              Jump directly to any branched thread in this conversation without
+              scrolling the main stream.
+            </div>
+
+            <div className="flex-1 overflow-y-auto tm-scroll">
+              {threadSummaries.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center px-8 py-12 text-center">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-tm-border bg-tm-surface text-tm-text-subtle">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <p className="font-display text-[14.5px] font-semibold text-tm-text">
+                    No threads in this chat yet
+                  </p>
+                  <p className="mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-tm-text-subtle">
+                    Hover over any message and click{' '}
+                    <span className="font-medium text-tm-text">
+                      Reply in thread
+                    </span>{' '}
+                    to start a focused side branch.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-tm-border" role="list">
+                  {threadSummaries.map((item) => {
+                    const parentExcerpt = summarizeExcerpt(
+                      item.parentMessage.content,
+                      item.parentMessage.image,
+                      item.parentMessage.attachments
+                    );
+                    const lastReplyExcerpt = summarizeExcerpt(
+                      item.lastReply.content,
+                      item.lastReply.image,
+                      item.lastReply.attachments
+                    );
+                    return (
+                      <li
+                        key={item.parentMessage.id}
+                        className="group/trow relative transition-colors hover:bg-tm-hover"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenThread(item.parentMessage.id)}
+                          className="block w-full px-5 py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tm-accent"
+                        >
+                          <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px]">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="font-display font-semibold text-tm-accent-text tabular-nums whitespace-nowrap">
+                                {item.replyCount}{' '}
+                                {item.replyCount === 1 ? 'reply' : 'replies'}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="text-tm-border-strong"
+                              >
+                                ·
+                              </span>
+                              <span className="text-tm-text-subtle tabular-nums whitespace-nowrap">
+                                {formatTimestamp(item.lastActivityAt)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <p className="line-clamp-2 pr-8 text-[13.5px] font-medium leading-[1.5] text-tm-text">
+                            {parentExcerpt || 'Thread parent message'}
+                          </p>
+
+                          {lastReplyExcerpt && (
+                            <p className="mt-1.5 line-clamp-1 text-[12.5px] leading-snug text-tm-text-subtle">
+                              <span className="font-medium text-tm-text-muted">
+                                {item.lastReply.role === 'user'
+                                  ? 'You'
+                                  : 'Response'}
+                                :
+                              </span>{' '}
+                              {lastReplyExcerpt}
+                            </p>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onJumpToMessage(item.parentMessage);
+                          }}
+                          className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-tm-text-subtle opacity-0 transition-all hover:border-tm-border hover:bg-tm-elevated hover:text-tm-text group-hover/trow:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent"
+                          aria-label="Show parent message in main chat"
+                          title="Show in main chat"
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* THREAD VIEW */}
         {isThreadMode && (
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative flex min-h-0 flex-1 flex-col">
             {!parentMessage ? (
               <div className="flex flex-1 items-center justify-center p-6 text-center text-[13.5px] text-tm-text-subtle">
                 This thread is no longer available.
               </div>
             ) : (
               <>
-                <div className="flex-1 overflow-y-auto px-4 py-4 tm-scroll">
-                  <MessageItem
-                    message={parentMessage}
-                    variant="thread-parent"
-                    isHighlighted={highlightedMessageId === parentMessage.id}
-                    isSearchMatch={searchMatchIds?.has(parentMessage.id)}
-                    isActiveSearchMatch={activeSearchMatchId === parentMessage.id}
-                    mediaCache={imageCache}
-                    onTogglePin={onTogglePin}
-                    onOpenPreview={onOpenPreview}
-                    onOpenImagePreview={onOpenImagePreview}
-                    onOpenBillingGuide={onOpenBillingGuide}
-                  />
+                <div className="relative min-h-0 flex-1">
+                  <div
+                    ref={threadScrollRef}
+                    onScroll={handleThreadScroll}
+                    className="h-full overflow-y-auto px-4 py-4 tm-scroll"
+                  >
+                    <MessageItem
+                      message={parentMessage}
+                      variant="thread-parent"
+                      isHighlighted={highlightedMessageId === parentMessage.id}
+                      isSearchMatch={searchMatchIds?.has(parentMessage.id)}
+                      isActiveSearchMatch={
+                        activeSearchMatchId === parentMessage.id
+                      }
+                      mediaCache={imageCache}
+                      onTogglePin={onTogglePin}
+                      onOpenPreview={onOpenPreview}
+                      onOpenImagePreview={onOpenImagePreview}
+                      onOpenBillingGuide={onOpenBillingGuide}
+                    />
 
-                  <div className="my-4 flex items-center gap-3 px-1">
-                    <span className="text-[12px] font-medium text-tm-text-subtle tabular-nums whitespace-nowrap">
-                      {threadReplies.length === 0
-                        ? 'No replies yet'
-                        : `${threadReplies.length} ${
-                            threadReplies.length === 1 ? 'reply' : 'replies'
-                          }`}
-                    </span>
-                    <div className="h-px flex-1 bg-tm-border" />
+                    <div className="my-4 flex items-center gap-3 px-1">
+                      <span className="text-[12px] font-medium text-tm-text-subtle tabular-nums whitespace-nowrap">
+                        {threadReplies.length === 0
+                          ? 'No replies yet'
+                          : `${threadReplies.length} ${
+                              threadReplies.length === 1 ? 'reply' : 'replies'
+                            }`}
+                      </span>
+                      <div className="h-px flex-1 bg-tm-border" />
+                    </div>
+
+                    {threadReplies.length === 0 ? (
+                      <div className="px-2 py-4 text-[13.5px] leading-relaxed text-tm-text-subtle">
+                        Explore a side question or iterate on variations here.
+                        This thread stays isolated from unrelated main-chat
+                        messages while keeping your pinned constraints active.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {threadReplies.map((reply) => (
+                          <MessageItem
+                            key={reply.id}
+                            message={reply}
+                            variant="thread-reply"
+                            isHighlighted={highlightedMessageId === reply.id}
+                            isSearchMatch={searchMatchIds?.has(reply.id)}
+                            isActiveSearchMatch={
+                              activeSearchMatchId === reply.id
+                            }
+                            isStreaming={streamingMessageId === reply.id}
+                            isGeneratingImage={
+                              streamingMessageId === reply.id &&
+                              streamingKind === 'image'
+                            }
+                            mediaCache={imageCache}
+                            onTogglePin={onTogglePin}
+                            onPublishToMain={onPublishToMain}
+                            onOpenPreview={onOpenPreview}
+                            onOpenImagePreview={onOpenImagePreview}
+                            onOpenBillingGuide={onOpenBillingGuide}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    <div ref={threadBottomRef} className="h-4" />
                   </div>
 
-                  {threadReplies.length === 0 ? (
-                    <div className="px-2 py-4 text-[13.5px] leading-relaxed text-tm-text-subtle">
-                      Explore a side question or iterate on variations here.
-                      This thread stays isolated from unrelated main-chat
-                      messages while keeping your pinned constraints active.
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {threadReplies.map((reply) => (
-                        <MessageItem
-                          key={reply.id}
-                          message={reply}
-                          variant="thread-reply"
-                          isHighlighted={highlightedMessageId === reply.id}
-                          isSearchMatch={searchMatchIds?.has(reply.id)}
-                          isActiveSearchMatch={activeSearchMatchId === reply.id}
-                          isStreaming={streamingMessageId === reply.id}
-                          isGeneratingImage={
-                            streamingMessageId === reply.id &&
-                            streamingKind === 'image'
-                          }
-                          mediaCache={imageCache}
-                          onTogglePin={onTogglePin}
-                          onPublishToMain={onPublishToMain}
-                          onOpenPreview={onOpenPreview}
-                          onOpenImagePreview={onOpenImagePreview}
-                          onOpenBillingGuide={onOpenBillingGuide}
-                        />
-                      ))}
-                    </div>
+                  {showThreadScrollDown && (
+                    <button
+                      type="button"
+                      onClick={scrollThreadToBottom}
+                      aria-label="Scroll to latest thread reply"
+                      title="Jump to bottom"
+                      className="tm-shadow-popover absolute bottom-3 left-1/2 z-20 inline-flex h-8.5 w-8.5 -translate-x-1/2 items-center justify-center rounded-full border border-tm-border bg-tm-elevated/95 text-tm-text-muted backdrop-blur-sm transition-all duration-150 hover:border-tm-border-strong hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
                   )}
-
-                  <div ref={threadBottomRef} className="h-4" />
                 </div>
 
                 <div className="shrink-0 space-y-2.5 border-t border-tm-border bg-tm-surface p-4">
@@ -548,7 +874,7 @@ export function RightPanel({
                         ? 'Describe an image or variation…'
                         : composerMode === 'build'
                           ? 'Describe code to build in this thread…'
-                          : 'Reply in thread…'
+                          : 'Reply in thread'
                     }
                     onSend={onSendThreadMessage}
                     isStreaming={isThreadStreaming}
@@ -679,7 +1005,9 @@ export function RightPanel({
                   title={previewArtifact.title}
                   sandbox="allow-scripts allow-forms allow-modals"
                   srcDoc={sandboxedSrcDoc}
-                  className="h-full w-full border-0 bg-white"
+                  className={`h-full w-full border-0 bg-white ${
+                    isResizing ? 'pointer-events-none' : ''
+                  }`}
                 />
               </div>
             ) : (

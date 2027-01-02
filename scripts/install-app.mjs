@@ -151,29 +151,118 @@ async function installWindowsApp() {
   };
 }
 
+function isWritableDir(dirPath) {
+  try {
+    fs.accessSync(dirPath, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function installMacApp() {
-  const appsDir = path.join(os.homedir(), 'Applications');
+  const systemAppsDir = '/Applications';
+  const userAppsDir = path.join(os.homedir(), 'Applications');
+  const useSystemApps = fs.existsSync(systemAppsDir) && isWritableDir(systemAppsDir);
+  const appsDir = useSystemApps ? systemAppsDir : userAppsDir;
+  const displayAppsDir = useSystemApps ? '/Applications' : '~/Applications';
+
   const bundleDir = path.join(appsDir, 'LATRL.app');
   const contentsDir = path.join(bundleDir, 'Contents');
   const macosDir = path.join(contentsDir, 'MacOS');
   const resourcesDir = path.join(contentsDir, 'Resources');
+
+  // Remove stale duplicate bundle in ~/Applications when installing to /Applications
+  if (useSystemApps) {
+    const legacyUserBundle = path.join(userAppsDir, 'LATRL.app');
+    if (fs.existsSync(legacyUserBundle)) {
+      try {
+        fs.rmSync(legacyUserBundle, { recursive: true, force: true });
+      } catch {
+        // Non-fatal
+      }
+    }
+  }
 
   fs.mkdirSync(macosDir, { recursive: true });
   fs.mkdirSync(resourcesDir, { recursive: true });
 
   const launcherScriptPath = path.join(projectRoot, 'scripts', 'desktop-launcher.mjs');
   const nodePath = process.execPath;
-  const binScript = [
-    '#!/bin/bash',
-    `export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"`,
-    `"${nodePath}" "${launcherScriptPath}" >/dev/null 2>&1 &`,
-    '',
-  ].join('\n');
-
   const binPath = path.join(macosDir, 'LATRL');
-  fs.writeFileSync(binPath, binScript, { mode: 0o755 });
+  const nativeMarkerPath = path.join(resourcesDir, 'native-app');
 
-  // Try building native .icns using built-in macOS sips + iconutil
+  // Write runtime config used by the native macOS WKWebView app
+  const launcherConfig = {
+    nodePath,
+    projectRoot,
+    port: Number(process.env.PORT) || 3000,
+  };
+  fs.writeFileSync(
+    path.join(resourcesDir, 'launcher-config.json'),
+    JSON.stringify(launcherConfig, null, 2) + '\n',
+    'utf-8'
+  );
+
+  // Try compiling a true native macOS Cocoa + WKWebView binary so LATRL opens
+  // as its own standalone macOS app (with LATRL Dock icon & menu bar, not Chrome).
+  const swiftSrcPath = path.join(projectRoot, 'scripts', 'macos', 'LatrlApp.swift');
+  let builtNativeApp = false;
+  if (fs.existsSync(swiftSrcPath)) {
+    const tmpBinPath = path.join(os.tmpdir(), `latrl-bin-${Date.now()}`);
+    try {
+      await execFileAsync(
+        'swiftc',
+        [
+          '-O',
+          '-swift-version',
+          '5',
+          '-framework',
+          'Cocoa',
+          '-framework',
+          'WebKit',
+          swiftSrcPath,
+          '-o',
+          tmpBinPath,
+        ],
+        { shell: false, timeout: 60000 }
+      );
+      if (fs.existsSync(tmpBinPath)) {
+        fs.copyFileSync(tmpBinPath, binPath);
+        fs.chmodSync(binPath, 0o755);
+        fs.rmSync(tmpBinPath, { force: true });
+        fs.writeFileSync(nativeMarkerPath, '1\n', 'utf-8');
+        builtNativeApp = true;
+      }
+    } catch {
+      try {
+        if (fs.existsSync(tmpBinPath)) fs.rmSync(tmpBinPath, { force: true });
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+  }
+
+  // Fallback if swiftc / Xcode Command Line Tools are not installed:
+  // launch desktop-launcher.mjs with LATRL_FROM_APP_BUNDLE=1 so it opens a
+  // dedicated frameless app window (using an isolated profile dir, never a Chrome tab).
+  if (!builtNativeApp) {
+    try {
+      if (fs.existsSync(nativeMarkerPath)) fs.unlinkSync(nativeMarkerPath);
+    } catch {
+      // Ignore
+    }
+    const binScript = [
+      '#!/bin/bash',
+      'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"',
+      'export LATRL_FROM_APP_BUNDLE=1',
+      `"${nodePath}" "${launcherScriptPath}" >/dev/null 2>&1 &`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(binPath, binScript, { mode: 0o755 });
+  }
+
+  // Build native multi-resolution .icns using built-in macOS sips + iconutil
   const pngSrc = path.join(projectRoot, 'public', 'pwa-512x512.png');
   let iconFileName = 'AppIcon.png';
   if (fs.existsSync(pngSrc)) {
@@ -191,6 +280,7 @@ async function installMacApp() {
         [256, 'icon_256x256.png'],
         [512, 'icon_256x256@2x.png'],
         [512, 'icon_512x512.png'],
+        [1024, 'icon_512x512@2x.png'],
       ];
       for (const [sz, name] of iconSizes) {
         await execFileAsync(
@@ -205,12 +295,13 @@ async function installMacApp() {
         { shell: false, timeout: 10000 }
       );
       fs.rmSync(iconsetDir, { recursive: true, force: true });
-      iconFileName = 'AppIcon.icns';
+      iconFileName = 'AppIcon';
     } catch {
       iconFileName = 'AppIcon.png';
     }
   }
 
+  // Note: Never set LSUIElement=true, as it hides the app from Launchpad / App Drawer and Dock.
   const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -229,17 +320,60 @@ async function installMacApp() {
   <string>APPL</string>
   <key>CFBundleVersion</key>
   <string>0.1.0</string>
-  <key>LSUIElement</key>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
 </dict>
 </plist>
 `;
-  fs.writeFileSync(path.join(contentsDir, 'Info.plist'), infoPlist, 'utf-8');
+  const plistPath = path.join(contentsDir, 'Info.plist');
+  fs.writeFileSync(plistPath, infoPlist, 'utf-8');
+
+  // Ad-hoc sign the bundle so macOS Gatekeeper & Launchpad trust the native binary cleanly
+  try {
+    await execFileAsync('codesign', ['--force', '--deep', '--sign', '-', bundleDir], {
+      shell: false,
+      timeout: 15000,
+    });
+  } catch {
+    // Non-fatal if codesign is unavailable
+  }
+
+  // Touch bundle & register immediately with macOS LaunchServices so Launchpad,
+  // Applications, and Spotlight pick up LATRL and its icon right away.
+  try {
+    const now = new Date();
+    fs.utimesSync(plistPath, now, now);
+    fs.utimesSync(bundleDir, now, now);
+  } catch {
+    // Non-fatal
+  }
+
+  const lsregisterPath =
+    '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+  if (fs.existsSync(lsregisterPath)) {
+    try {
+      await execFileAsync(lsregisterPath, ['-f', bundleDir], {
+        shell: false,
+        timeout: 10000,
+      });
+    } catch {
+      // Non-fatal
+    }
+  }
 
   return {
     platform: 'darwin',
-    locations: ['~/Applications/LATRL.app'],
-    hint: 'Open LATRL anytime from Spotlight (⌘Space → LATRL) or drag ~/Applications/LATRL.app into your Dock.',
+    locations: [`${displayAppsDir}/LATRL.app`],
+    hint: `Open LATRL anytime from Applications, Launchpad, or Spotlight (⌘Space → LATRL), and drag ${displayAppsDir}/LATRL.app into your Dock to keep it handy.`,
   };
 }
 
@@ -272,37 +406,12 @@ async function installLinuxApp() {
   };
 }
 
-function resolveNpmInvocation() {
-  const npmCliCandidates = [
-    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.resolve(
-      path.dirname(process.execPath),
-      '..',
-      'lib',
-      'node_modules',
-      'npm',
-      'bin',
-      'npm-cli.js'
-    ),
-  ];
-  const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
-  if (npmCli) {
-    return { cmd: process.execPath, prefixArgs: [npmCli] };
-  }
-  return { cmd: 'npm', prefixArgs: [] };
-}
-
 async function ensureDependenciesInstalled() {
   const viteBin = path.join(projectRoot, 'node_modules', 'vite', 'bin', 'vite.js');
   const tsxBin = path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   if (fs.existsSync(viteBin) && fs.existsSync(tsxBin)) return;
-  const { cmd, prefixArgs } = resolveNpmInvocation();
-  await execFileAsync(cmd, [...prefixArgs, 'install', '--no-audit', '--no-fund'], {
-    cwd: projectRoot,
-    shell: false,
-    windowsHide: true,
-    timeout: 180000,
-  });
+  const { runPublicNpmInstallAsync } = await import('./npm-public.mjs');
+  await runPublicNpmInstallAsync(projectRoot, { timeout: 180000 });
 }
 
 async function buildFastProductionBundle() {

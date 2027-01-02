@@ -46,8 +46,16 @@ export interface Message {
   createdAt: number;
 }
 
+export interface ThreadSummary {
+  parentMessage: Message;
+  replyCount: number;
+  lastReply: Message;
+  lastActivityAt: number;
+}
+
 export type RightPanelState =
   | { mode: 'closed' }
+  | { mode: 'threads' }
   | { mode: 'thread'; parentMessageId: string }
   | { mode: 'pinned' }
   | { mode: 'preview'; messageId: string; artifact: PreviewArtifact }

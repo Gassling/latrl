@@ -68,23 +68,9 @@ async function main() {
   );
 
   if (depsChanged) {
-    console.log('Dependencies changed — running npm install...');
-    const npmCliCandidates = [
-      path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-      path.resolve(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    ];
-    const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
-    if (npmCli) {
-      execFileSync(process.execPath, [npmCli, 'install'], {
-        cwd: rootDir,
-        stdio: 'inherit',
-      });
-    } else {
-      execFileSync('npm', ['install'], {
-        cwd: rootDir,
-        stdio: 'inherit',
-      });
-    }
+    console.log('Dependencies changed — installing packages from https://registry.npmjs.org/...');
+    const { runPublicNpmInstallSync } = await import('./npm-public.mjs');
+    runPublicNpmInstallSync(rootDir, { stdio: 'inherit' });
   }
 
   const distDir = path.join(rootDir, 'dist');

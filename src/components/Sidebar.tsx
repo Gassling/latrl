@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   Check,
   Loader2,
+  PanelLeftClose,
   Pencil,
   Plus,
   Search,
@@ -29,6 +30,8 @@ interface SidebarProps {
   onApplyUpdate?: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  desktopCollapsed?: boolean;
+  onToggleDesktopCollapse?: () => void;
 }
 
 interface ChatGroup {
@@ -81,6 +84,8 @@ export function Sidebar({
   onApplyUpdate,
   mobileOpen,
   onCloseMobile,
+  desktopCollapsed = false,
+  onToggleDesktopCollapse,
 }: SidebarProps) {
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -136,6 +141,17 @@ export function Sidebar({
         <span className="font-display text-[16px] font-bold tracking-[0.12em] text-tm-text whitespace-nowrap">
           LATRL
         </span>
+        {onToggleDesktopCollapse && (
+          <button
+            type="button"
+            onClick={onToggleDesktopCollapse}
+            className="hidden h-8 w-8 items-center justify-center rounded-lg text-tm-text-subtle transition-colors hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent lg:inline-flex"
+            aria-label="Hide sidebar"
+            title="Hide sidebar (⌘\)"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onCloseMobile}
@@ -401,10 +417,12 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <aside className="hidden h-full shrink-0 lg:block lg:w-[264px]">
-        {sidebarContent}
-      </aside>
+      {/* Desktop persistent (collapsible) sidebar */}
+      {!desktopCollapsed && (
+        <aside className="hidden h-full shrink-0 lg:block lg:w-[264px]">
+          {sidebarContent}
+        </aside>
+      )}
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (

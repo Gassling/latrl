@@ -965,40 +965,11 @@ async function startServer() {
         );
 
       if (depsChanged) {
-        const npmCliCandidates = [
-          path.join(
-            path.dirname(process.execPath),
-            'node_modules',
-            'npm',
-            'bin',
-            'npm-cli.js'
-          ),
-          path.resolve(
-            path.dirname(process.execPath),
-            '..',
-            'lib',
-            'node_modules',
-            'npm',
-            'bin',
-            'npm-cli.js'
-          ),
-        ];
-        const npmCli = npmCliCandidates.find((p) => fs.existsSync(p));
-        if (npmCli) {
-          await execFileAsync(process.execPath, [npmCli, 'install'], {
-            cwd: __dirname,
-            timeout: 120000,
-            maxBuffer: 4 * 1024 * 1024,
-            windowsHide: true,
-          });
-        } else {
-          await execFileAsync('npm', ['install'], {
-            cwd: __dirname,
-            timeout: 120000,
-            maxBuffer: 4 * 1024 * 1024,
-            windowsHide: true,
-          });
-        }
+        const { runPublicNpmInstallAsync } = await import('./scripts/npm-public.mjs');
+        await runPublicNpmInstallAsync(__dirname, {
+          timeout: 180000,
+          maxBuffer: 4 * 1024 * 1024,
+        });
       }
 
       // Rebuild fast production bundle & refresh desktop shortcut icon when code changed

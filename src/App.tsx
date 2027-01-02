@@ -1,8 +1,10 @@
 import {
+  ArrowDown,
   Code2,
   Image as ImageIcon,
   Menu,
   MessageSquare,
+  PanelLeftOpen,
   Pin,
   Plus,
   Search,
@@ -33,6 +35,10 @@ import {
   loadAllImageDataUrls,
   saveImageDataUrl,
 } from './services/imageStore';
+import {
+  applyPreviewSeedIfNeeded,
+  isAiStudioPreviewHost,
+} from './services/previewSeed';
 import { loadWorkspace, saveWorkspace } from './services/storage';
 import {
   clampEffortForModel,
@@ -54,6 +60,7 @@ import {
   MessageAttachment,
   MessageImage,
   RightPanelState,
+  ThreadSummary,
 } from './types/threadmind';
 import { extractPreviewArtifacts, PreviewArtifact } from './utils/artifacts';
 import {
@@ -143,11 +150,35 @@ const STARTER_PROMPTS: Array<{
 ];
 
 export default function App() {
-  const initial = useMemo(() => loadWorkspace(), []);
-  const [chats, setChats] = useState<Chat[]>(initial.chats);
-  const [messages, setMessages] = useState<Message[]>(initial.messages);
+  const boot = useMemo(() => {
+    const loaded = loadWorkspace();
+    const seeded = applyPreviewSeedIfNeeded(loaded);
+    if (seeded) {
+      saveWorkspace(seeded.workspace);
+      return {
+        workspace: seeded.workspace,
+        initialRightPanel: seeded.initialRightPanel,
+      };
+    }
+    // If preview showcase chats are already loaded in this preview session, open the featured thread on boot
+    const hasShowcaseThread =
+      isAiStudioPreviewHost() &&
+      loaded.activeChatId === 'preview-chat-pricing' &&
+      loaded.messages.some((m) => m.id === 'preview-msg-pricing-a1');
+    return {
+      workspace: loaded,
+      initialRightPanel: hasShowcaseThread
+        ? ({
+            mode: 'thread',
+            parentMessageId: 'preview-msg-pricing-a1',
+          } as RightPanelState)
+        : ({ mode: 'closed' } as RightPanelState),
+    };
+  }, []);
+  const [chats, setChats] = useState<Chat[]>(boot.workspace.chats);
+  const [messages, setMessages] = useState<Message[]>(boot.workspace.messages);
   const [activeChatId, setActiveChatId] = useState<string | null>(
-    initial.activeChatId
+    boot.workspace.activeChatId
   );
 
   // Hydrated IndexedDB image data URLs keyed by MessageImage.id
@@ -280,10 +311,10 @@ export default function App() {
     };
   }, []);
 
-  // Right panel is strictly hidden by default
-  const [rightPanel, setRightPanel] = useState<RightPanelState>({
-    mode: 'closed',
-  });
+  // Right panel is hidden by default (opens featured thread automatically in AI Studio preview)
+  const [rightPanel, setRightPanel] = useState<RightPanelState>(
+    boot.initialRightPanel
+  );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Composer mode (chat | build | image), image aspect ratio, model & thinking effort
@@ -329,12 +360,53 @@ export default function App() {
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summarizeError, setSummarizeError] = useState<string | null>(null);
 
-  // Jump-to-message highlight state
+  // Jump-to-message highlight & scroll-to-bottom state
   const [highlightedMessageId, setHighlightedMessageId] = useState<
     string | null
   >(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mainBottomRef = useRef<HTMLDivElement | null>(null);
+  const [showMainScrollDown, setShowMainScrollDown] = useState(false);
+
+  // Desktop collapsible sidebar state (persisted locally)
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState<boolean>(
+    () => {
+      try {
+        return localStorage.getItem('latrl.sidebarCollapsed') === '1';
+      } catch {
+        return false;
+      }
+    }
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'latrl.sidebarCollapsed',
+        desktopSidebarCollapsed ? '1' : '0'
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [desktopSidebarCollapsed]);
+
+  // Inline chat title rename in header
+  const [isEditingHeaderTitle, setIsEditingHeaderTitle] = useState(false);
+  const [headerTitleDraft, setHeaderTitleDraft] = useState('');
+  const headerTitleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setIsEditingHeaderTitle(false);
+    setShowMainScrollDown(false);
+  }, [activeChatId]);
+
+  useEffect(() => {
+    if (isEditingHeaderTitle && headerTitleInputRef.current) {
+      headerTitleInputRef.current.focus();
+      headerTitleInputRef.current.select();
+    }
+  }, [isEditingHeaderTitle]);
 
   // Global & Local Search state
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
@@ -391,6 +463,40 @@ export default function App() {
       }
     }
     return counts;
+  }, [activeChatMessages]);
+
+  const threadSummaries = useMemo<ThreadSummary[]>(() => {
+    const repliesByParent = new Map<string, Message[]>();
+    const mainById = new Map<string, Message>();
+
+    for (const msg of activeChatMessages) {
+      if (msg.parentId === null) {
+        mainById.set(msg.id, msg);
+      } else {
+        const list = repliesByParent.get(msg.parentId);
+        if (list) {
+          list.push(msg);
+        } else {
+          repliesByParent.set(msg.parentId, [msg]);
+        }
+      }
+    }
+
+    const summaries: ThreadSummary[] = [];
+    for (const [parentId, replies] of repliesByParent.entries()) {
+      const parentMessage = mainById.get(parentId);
+      if (!parentMessage || replies.length === 0) continue;
+      const lastReply = replies[replies.length - 1];
+      summaries.push({
+        parentMessage,
+        replyCount: replies.length,
+        lastReply,
+        lastActivityAt: lastReply.createdAt,
+      });
+    }
+
+    summaries.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+    return summaries;
   }, [activeChatMessages]);
 
   const activeThreadParent = useMemo(() => {
@@ -460,7 +566,7 @@ export default function App() {
     setLocalSearchIndex(0);
   }, [localSearchQuery, localSearchScope, activeChatId]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K (Global Search), Cmd/Ctrl+F (Local Search)
+  // Global keyboard shortcuts: Cmd/Ctrl+K (Global Search), Cmd/Ctrl+F (Local Search), Cmd/Ctrl+\ (Toggle Sidebar)
   useEffect(() => {
     const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -477,6 +583,9 @@ export default function App() {
         setGlobalSearchOpen(false);
         setLocalSearchOpen(true);
         setLocalSearchFocusNonce((n) => n + 1);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault();
+        setDesktopSidebarCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -683,6 +792,48 @@ export default function App() {
     setRightPanel((prev) =>
       prev.mode === 'pinned' ? { mode: 'closed' } : { mode: 'pinned' }
     );
+  }, []);
+
+  const handleToggleThreadsPanel = useCallback(() => {
+    setRightPanel((prev) =>
+      prev.mode === 'threads' ? { mode: 'closed' } : { mode: 'threads' }
+    );
+  }, []);
+
+  const handleShowAllThreads = useCallback(() => {
+    setRightPanel({ mode: 'threads' });
+  }, []);
+
+  const handleMainScroll = useCallback(() => {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowMainScrollDown(distance > 180);
+  }, []);
+
+  const scrollMainToBottom = useCallback(() => {
+    mainBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setShowMainScrollDown(false);
+  }, []);
+
+  const startHeaderTitleRename = useCallback(() => {
+    if (!activeChat) return;
+    setHeaderTitleDraft(activeChat.title);
+    setIsEditingHeaderTitle(true);
+  }, [activeChat]);
+
+  const commitHeaderTitleRename = useCallback(() => {
+    if (!activeChat || !isEditingHeaderTitle) return;
+    const trimmed = headerTitleDraft.trim();
+    if (trimmed && trimmed !== activeChat.title) {
+      handleRenameChat(activeChat.id, trimmed);
+    }
+    setIsEditingHeaderTitle(false);
+  }, [activeChat, handleRenameChat, headerTitleDraft, isEditingHeaderTitle]);
+
+  const cancelHeaderTitleRename = useCallback(() => {
+    setIsEditingHeaderTitle(false);
+    setHeaderTitleDraft('');
   }, []);
 
   const handleJumpToMessage = useCallback(
@@ -1327,15 +1478,19 @@ export default function App() {
         onApplyUpdate={handleApplyUpdate}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
+        desktopCollapsed={desktopSidebarCollapsed}
+        onToggleDesktopCollapse={() =>
+          setDesktopSidebarCollapsed((prev) => !prev)
+        }
       />
 
       {/* Center Panel: Main Chat */}
       <main className="relative flex min-w-0 flex-1 flex-col bg-tm-bg">
         {activeChat ? (
           <>
-            {/* Minimal Frosted Top Header: Chat Title + Local Search + Pinned (N) */}
+            {/* Minimal Frosted Top Header: Sidebar Toggle + Inline Chat Title + Find + Threads + Pinned */}
             <header className="z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-tm-border bg-tm-bg/85 px-4 backdrop-blur-md sm:px-6">
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
@@ -1344,9 +1499,49 @@ export default function App() {
                 >
                   <Menu className="h-4.5 w-4.5" />
                 </button>
-                <h1 className="truncate font-display text-[15.5px] font-semibold tracking-[-0.015em] text-tm-text">
-                  {activeChat.title}
-                </h1>
+                {desktopSidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setDesktopSidebarCollapsed(false)}
+                    className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-tm-text-subtle transition-colors hover:bg-tm-hover hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent lg:inline-flex"
+                    aria-label="Show sidebar"
+                    title="Show sidebar (⌘\)"
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                  </button>
+                )}
+
+                {isEditingHeaderTitle ? (
+                  <input
+                    ref={headerTitleInputRef}
+                    type="text"
+                    value={headerTitleDraft}
+                    onChange={(e) => setHeaderTitleDraft(e.target.value)}
+                    onBlur={commitHeaderTitleRename}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitHeaderTitleRename();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        cancelHeaderTitleRename();
+                      }
+                    }}
+                    aria-label="Rename chat"
+                    className="min-w-0 max-w-[380px] flex-1 rounded-lg border border-tm-accent bg-tm-elevated px-2.5 py-1 font-display text-[15px] font-semibold tracking-[-0.015em] text-tm-text outline-none ring-2 ring-tm-accent/20"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startHeaderTitleRename}
+                    title="Click to rename"
+                    className="-ml-1.5 min-w-0 max-w-full rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-tm-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tm-accent"
+                  >
+                    <h1 className="truncate font-display text-[15.5px] font-semibold tracking-[-0.015em] text-tm-text">
+                      {activeChat.title}
+                    </h1>
+                  </button>
+                )}
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
@@ -1371,11 +1566,27 @@ export default function App() {
                   <Search className="h-3.5 w-3.5" />
                 </button>
 
+                {threadSummaries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleThreadsPanel}
+                    aria-pressed={rightPanel.mode === 'threads'}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
+                      rightPanel.mode === 'threads'
+                        ? 'border-tm-accent bg-tm-accent text-tm-accent-fg hover:bg-tm-accent-hover'
+                        : 'border-tm-border bg-tm-elevated text-tm-text-muted hover:border-tm-border-strong hover:bg-tm-hover hover:text-tm-text'
+                    }`}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    <span>Threads ({threadSummaries.length})</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleTogglePinnedPanel}
                   aria-pressed={rightPanel.mode === 'pinned'}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent whitespace-nowrap ${
                     rightPanel.mode === 'pinned'
                       ? 'border-tm-accent bg-tm-accent text-tm-accent-fg hover:bg-tm-accent-hover'
                       : pinnedMessages.length > 0
@@ -1384,7 +1595,11 @@ export default function App() {
                   }`}
                 >
                   <Pin className="h-3.5 w-3.5" />
-                  <span>Pinned ({pinnedMessages.length})</span>
+                  <span>
+                    {pinnedMessages.length > 0
+                      ? `Pinned (${pinnedMessages.length})`
+                      : 'Pinned'}
+                  </span>
                 </button>
               </div>
             </header>
@@ -1414,11 +1629,14 @@ export default function App() {
             )}
 
             {/* Main Chat Stream (parentId === null) */}
-            <div
-              className={`flex-1 overflow-y-auto tm-scroll ${
-                mainMessages.length === 0 ? 'tm-surface-glow' : ''
-              }`}
-            >
+            <div className="relative min-h-0 flex-1">
+              <div
+                ref={mainScrollRef}
+                onScroll={handleMainScroll}
+                className={`h-full overflow-y-auto tm-scroll ${
+                  mainMessages.length === 0 ? 'tm-surface-glow' : ''
+                }`}
+              >
               {mainMessages.length === 0 ? (
                 <div className="mx-auto flex min-h-full max-w-[740px] flex-col justify-center px-5 py-12 sm:px-6">
                   <div className="font-display text-[12.5px] font-semibold tracking-[0.08em] text-tm-accent-text">
@@ -1507,6 +1725,19 @@ export default function App() {
                   <div ref={mainBottomRef} className="h-6" />
                 </div>
               )}
+              </div>
+
+              {showMainScrollDown && mainMessages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={scrollMainToBottom}
+                  aria-label="Scroll to latest message"
+                  title="Jump to bottom"
+                  className="tm-shadow-popover absolute bottom-3 left-1/2 z-20 inline-flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-tm-border bg-tm-elevated/95 text-tm-text-muted backdrop-blur-sm transition-all duration-150 hover:border-tm-border-strong hover:text-tm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tm-accent"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
             {/* Floating Main Chat Composer with soft top scroll fade */}
@@ -1553,7 +1784,7 @@ export default function App() {
                         ? 'Describe changes to refine the live preview…'
                         : composerMode === 'build'
                           ? 'Describe an interactive app, component, or visual to build…'
-                          : 'Message LATRL…'
+                          : 'Ask Latrl'
                   }
                   onSend={(text, atts) =>
                     sendMessage(text, null, undefined, atts)
@@ -1575,15 +1806,30 @@ export default function App() {
           </>
         ) : (
           <div className="flex flex-1 flex-col">
-            <header className="flex h-14 shrink-0 items-center border-b border-tm-border px-4 lg:hidden">
+            <header
+              className={`flex h-14 shrink-0 items-center border-b border-tm-border px-4 ${
+                desktopSidebarCollapsed ? '' : 'lg:hidden'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text lg:hidden"
                 aria-label="Open chats sidebar"
               >
                 <Menu className="h-4.5 w-4.5" />
               </button>
+              {desktopSidebarCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setDesktopSidebarCollapsed(false)}
+                  className="hidden h-8 w-8 items-center justify-center rounded-lg text-tm-text-subtle hover:bg-tm-hover hover:text-tm-text lg:inline-flex"
+                  aria-label="Show sidebar"
+                  title="Show sidebar (⌘\)"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </button>
+              )}
             </header>
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
               <h1 className="font-display text-[20px] font-semibold text-tm-text">
@@ -1606,7 +1852,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Right Contextual Panel (Hidden by Default; Thread | Pinned | Live Preview | Image Inspector) */}
+      {/* Right Contextual Panel (Hidden by Default; Threads | Thread | Pinned | Live Preview | Image Inspector) */}
       <RightPanel
         panelState={rightPanel}
         onClose={() => setRightPanel({ mode: 'closed' })}
@@ -1633,6 +1879,9 @@ export default function App() {
         onChangeModel={handleChangeModel}
         thinkingEffort={thinkingEffort}
         onChangeThinkingEffort={handleChangeThinkingEffort}
+        threadSummaries={threadSummaries}
+        onOpenThread={handleOpenThread}
+        onShowAllThreads={handleShowAllThreads}
         pinnedMessages={pinnedMessages}
         imageCache={imageCache}
         onTogglePin={handleTogglePin}

@@ -1,0 +1,2875 @@
+<!doctype html>
+<html lang="en" data-theme="crisp-light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LATRL — Interactive Workspace Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* 1. Cloud Light */
+    :root, [data-theme="crisp-light"] {
+      color-scheme: light;
+      --tm-bg: #ffffff;
+      --tm-surface: #f5f7fb;
+      --tm-surface-2: #eaf0f8;
+      --tm-elevated: #ffffff;
+      --tm-hover: #edf2fa;
+      --tm-bubble: #edf3fc;
+      --tm-bubble-hover: #e1ebfa;
+      --tm-border: #e1e8f2;
+      --tm-border-strong: #c6d3e6;
+      --tm-text: #0f172a;
+      --tm-text-muted: #42526b;
+      --tm-text-subtle: #5d6e87;
+      --tm-accent: #2b5fc4;
+      --tm-accent-hover: #214da3;
+      --tm-accent-fg: #ffffff;
+      --tm-accent-soft: #eaf1fd;
+      --tm-accent-soft-hover: #dce8fc;
+      --tm-accent-text: #1f4ca3;
+      --tm-accent-border: #bed3f6;
+      --tm-inline-code-bg: #edf2f9;
+      --tm-inline-code-text: #1a2b4a;
+      --tm-code-bg: #0f172a;
+      --tm-code-header: #0b1222;
+      --tm-code-border: #1e2d4a;
+      --tm-code-text: #e2e8f0;
+      --tm-glow: rgba(43, 95, 196, 0.08);
+      --tm-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(30, 58, 138, 0.04);
+      --tm-shadow-composer: 0 8px 28px rgba(30, 58, 138, 0.075), 0 1px 3px rgba(15, 23, 42, 0.05);
+      --tm-shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
+      --tm-highlight-start: rgba(43, 95, 196, 0.16);
+      --tm-highlight-ring: rgba(43, 95, 196, 0.42);
+      --tm-scroll-thumb: rgba(93, 110, 135, 0.26);
+    }
+
+    /* 2. Sunlit Sage */
+    [data-theme="sunlit-sage"] {
+      color-scheme: light;
+      --tm-bg: #f8fbf6;
+      --tm-surface: #edf4ea;
+      --tm-surface-2: #e1ecdc;
+      --tm-elevated: #ffffff;
+      --tm-hover: #ddecd8;
+      --tm-bubble: #dcecd6;
+      --tm-bubble-hover: #cce3c4;
+      --tm-border: #c9dec3;
+      --tm-border-strong: #a7c79f;
+      --tm-text: #102418;
+      --tm-text-muted: #30503d;
+      --tm-text-subtle: #466653;
+      --tm-accent: #146c43;
+      --tm-accent-hover: #0e5534;
+      --tm-accent-fg: #ffffff;
+      --tm-accent-soft: #dbf3e5;
+      --tm-accent-soft-hover: #c3ebd4;
+      --tm-accent-text: #0d5433;
+      --tm-accent-border: #9bd7b7;
+      --tm-inline-code-bg: #e2eee0;
+      --tm-inline-code-text: #123321;
+      --tm-code-bg: #0f2017;
+      --tm-code-header: #0a1710;
+      --tm-code-border: #1d392a;
+      --tm-code-text: #e2f1e8;
+      --tm-glow: rgba(20, 108, 67, 0.075);
+      --tm-shadow-card: 0 1px 2px rgba(16, 36, 24, 0.04), 0 4px 12px rgba(16, 36, 24, 0.035);
+      --tm-shadow-composer: 0 8px 28px rgba(16, 36, 24, 0.07), 0 1px 3px rgba(16, 36, 24, 0.05);
+      --tm-shadow-popover: 0 12px 32px rgba(16, 36, 24, 0.13), 0 2px 6px rgba(16, 36, 24, 0.06);
+      --tm-highlight-start: rgba(20, 108, 67, 0.16);
+      --tm-highlight-ring: rgba(20, 108, 67, 0.42);
+      --tm-scroll-thumb: rgba(48, 80, 61, 0.26);
+    }
+
+    /* 3. Warm Apricot */
+    [data-theme="warm-apricot"] {
+      color-scheme: light;
+      --tm-bg: #fffaf3;
+      --tm-surface: #fdefde;
+      --tm-surface-2: #fae2c6;
+      --tm-elevated: #fffdf9;
+      --tm-hover: #f8e1c5;
+      --tm-bubble: #f7dabc;
+      --tm-bubble-hover: #f2cb9e;
+      --tm-border: #ebd0af;
+      --tm-border-strong: #dcb587;
+      --tm-text: #2a1608;
+      --tm-text-muted: #5e391f;
+      --tm-text-subtle: #754a2b;
+      --tm-accent: #c2410c;
+      --tm-accent-hover: #9a3412;
+      --tm-accent-fg: #ffffff;
+      --tm-accent-soft: #ffedd5;
+      --tm-accent-soft-hover: #fed7aa;
+      --tm-accent-text: #9a3412;
+      --tm-accent-border: #fdba74;
+      --tm-inline-code-bg: #f9e4cb;
+      --tm-inline-code-text: #451f0a;
+      --tm-code-bg: #1f130c;
+      --tm-code-header: #160d08;
+      --tm-code-border: #3a2417;
+      --tm-code-text: #fdecd9;
+      --tm-glow: rgba(194, 65, 12, 0.075);
+      --tm-shadow-card: 0 1px 2px rgba(42, 22, 8, 0.04), 0 4px 12px rgba(42, 22, 8, 0.035);
+      --tm-shadow-composer: 0 8px 28px rgba(42, 22, 8, 0.075), 0 1px 3px rgba(42, 22, 8, 0.05);
+      --tm-shadow-popover: 0 12px 32px rgba(42, 22, 8, 0.14), 0 2px 6px rgba(42, 22, 8, 0.06);
+      --tm-highlight-start: rgba(194, 65, 12, 0.16);
+      --tm-highlight-ring: rgba(194, 65, 12, 0.42);
+      --tm-scroll-thumb: rgba(117, 74, 43, 0.26);
+    }
+
+    /* 4. Coastal Teal */
+    [data-theme="coastal-teal"] {
+      color-scheme: dark;
+      --tm-bg: #0e222e;
+      --tm-surface: #0a1a24;
+      --tm-surface-2: #153243;
+      --tm-elevated: #132c3b;
+      --tm-hover: #19384a;
+      --tm-bubble: #1a3c4f;
+      --tm-bubble-hover: #214a61;
+      --tm-border: #21465b;
+      --tm-border-strong: #315e78;
+      --tm-text: #f0f8fc;
+      --tm-text-muted: #b7d5e6;
+      --tm-text-subtle: #8fb6cc;
+      --tm-accent: #2dd4bf;
+      --tm-accent-hover: #5eead4;
+      --tm-accent-fg: #052623;
+      --tm-accent-soft: #123b45;
+      --tm-accent-soft-hover: #184b58;
+      --tm-accent-text: #5eead4;
+      --tm-accent-border: #1f6470;
+      --tm-inline-code-bg: #163647;
+      --tm-inline-code-text: #d6f1ff;
+      --tm-code-bg: #071620;
+      --tm-code-header: #051018;
+      --tm-code-border: #1a3b4e;
+      --tm-code-text: #d6f1ff;
+      --tm-glow: rgba(45, 212, 191, 0.11);
+      --tm-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(2, 10, 16, 0.28);
+      --tm-shadow-composer: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(2, 10, 16, 0.36);
+      --tm-shadow-popover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(2, 10, 16, 0.55);
+      --tm-highlight-start: rgba(45, 212, 191, 0.22);
+      --tm-highlight-ring: rgba(45, 212, 191, 0.5);
+      --tm-scroll-thumb: rgba(143, 182, 204, 0.28);
+    }
+
+    /* 5. Midnight Slate */
+    [data-theme="midnight-slate"] {
+      color-scheme: dark;
+      --tm-bg: #0a101e;
+      --tm-surface: #0e1628;
+      --tm-surface-2: #1c273c;
+      --tm-elevated: #131d32;
+      --tm-hover: #19253d;
+      --tm-bubble: #1c2940;
+      --tm-bubble-hover: #253552;
+      --tm-border: #22304a;
+      --tm-border-strong: #344766;
+      --tm-text: #f1f5f9;
+      --tm-text-muted: #cbd5e1;
+      --tm-text-subtle: #94a3b8;
+      --tm-accent: #60a5fa;
+      --tm-accent-hover: #93c5fd;
+      --tm-accent-fg: #071426;
+      --tm-accent-soft: #16254d;
+      --tm-accent-soft-hover: #1e3570;
+      --tm-accent-text: #93c5fd;
+      --tm-accent-border: #244696;
+      --tm-inline-code-bg: #1c283e;
+      --tm-inline-code-text: #e2e8f0;
+      --tm-code-bg: #060b16;
+      --tm-code-header: #040811;
+      --tm-code-border: #1b2840;
+      --tm-code-text: #e2e8f0;
+      --tm-glow: rgba(96, 165, 250, 0.11);
+      --tm-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(2, 6, 18, 0.32);
+      --tm-shadow-composer: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(2, 6, 18, 0.42);
+      --tm-shadow-popover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(2, 6, 18, 0.6);
+      --tm-highlight-start: rgba(96, 165, 250, 0.22);
+      --tm-highlight-ring: rgba(96, 165, 250, 0.5);
+      --tm-scroll-thumb: rgba(148, 163, 184, 0.28);
+    }
+
+    /* 6. Monochrome Light */
+    [data-theme="monochrome-light"] {
+      color-scheme: light;
+      --tm-bg: #ffffff;
+      --tm-surface: #f4f4f5;
+      --tm-surface-2: #e9e9ec;
+      --tm-elevated: #ffffff;
+      --tm-hover: #e8e8eb;
+      --tm-bubble: #efefef;
+      --tm-bubble-hover: #e4e4e7;
+      --tm-border: #e2e2e6;
+      --tm-border-strong: #c8c8ce;
+      --tm-text: #0e0e10;
+      --tm-text-muted: #47474d;
+      --tm-text-subtle: #63636b;
+      --tm-accent: #141417;
+      --tm-accent-hover: #2c2c32;
+      --tm-accent-fg: #ffffff;
+      --tm-accent-soft: #ededf0;
+      --tm-accent-soft-hover: #e1e1e6;
+      --tm-accent-text: #141417;
+      --tm-accent-border: #c5c5cc;
+      --tm-inline-code-bg: #f0f0f2;
+      --tm-inline-code-text: #18181b;
+      --tm-code-bg: #111113;
+      --tm-code-header: #0a0a0c;
+      --tm-code-border: #26262a;
+      --tm-code-text: #ececf0;
+      --tm-glow: rgba(17, 17, 20, 0.045);
+      --tm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+      --tm-shadow-composer: 0 8px 28px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.05);
+      --tm-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.13), 0 2px 6px rgba(0, 0, 0, 0.05);
+      --tm-highlight-start: rgba(20, 20, 23, 0.14);
+      --tm-highlight-ring: rgba(20, 20, 23, 0.42);
+      --tm-scroll-thumb: rgba(99, 99, 107, 0.28);
+    }
+
+    /* 7. Monochrome Dark */
+    [data-theme="monochrome-dark"] {
+      color-scheme: dark;
+      --tm-bg: #09090b;
+      --tm-surface: #111114;
+      --tm-surface-2: #1c1c21;
+      --tm-elevated: #151518;
+      --tm-hover: #202026;
+      --tm-bubble: #1d1d22;
+      --tm-bubble-hover: #26262c;
+      --tm-border: #26262c;
+      --tm-border-strong: #3a3a43;
+      --tm-text: #f5f5f7;
+      --tm-text-muted: #c8c8d0;
+      --tm-text-subtle: #94949e;
+      --tm-accent: #f5f5f7;
+      --tm-accent-hover: #dcdce2;
+      --tm-accent-fg: #09090b;
+      --tm-accent-soft: #222228;
+      --tm-accent-soft-hover: #2d2d35;
+      --tm-accent-text: #f5f5f7;
+      --tm-accent-border: #484852;
+      --tm-inline-code-bg: #1e1e24;
+      --tm-inline-code-text: #ececf0;
+      --tm-code-bg: #050507;
+      --tm-code-header: #121216;
+      --tm-code-border: #27272e;
+      --tm-code-text: #f5f5f7;
+      --tm-glow: rgba(255, 255, 255, 0.055);
+      --tm-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.42);
+      --tm-shadow-composer: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.52);
+      --tm-shadow-popover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(0, 0, 0, 0.68);
+      --tm-highlight-start: rgba(255, 255, 255, 0.16);
+      --tm-highlight-ring: rgba(255, 255, 255, 0.45);
+      --tm-scroll-thumb: rgba(161, 161, 170, 0.28);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: var(--tm-bg);
+      color: var(--tm-text);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    [data-theme="coastal-teal"],
+    [data-theme="midnight-slate"],
+    [data-theme="monochrome-dark"] {
+      letter-spacing: 0.006em;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      padding: 0;
+    }
+
+    button:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--tm-accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Scrollbars */
+    .scroll-area::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-area::-webkit-scrollbar-track { background: transparent; }
+    .scroll-area::-webkit-scrollbar-thumb { background: var(--tm-scroll-thumb); border-radius: 9999px; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--tm-surface);
+      border-right: 1px solid var(--tm-border);
+      z-index: 30;
+    }
+
+    .sidebar-header {
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--tm-text);
+      white-space: nowrap;
+    }
+
+    .sidebar-actions {
+      padding: 0 12px 12px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--tm-accent);
+      color: var(--tm-accent-fg);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 140ms ease, transform 120ms ease;
+    }
+
+    .btn-primary:hover { background: var(--tm-accent-hover); }
+    .btn-primary:active { transform: scale(0.985); }
+
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 8px 12px;
+    }
+
+    .chat-group-label {
+      padding: 8px 10px 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--tm-text-subtle);
+    }
+
+    .chat-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      color: var(--tm-text-muted);
+      text-align: left;
+      transition: background-color 130ms ease, color 130ms ease;
+    }
+
+    .chat-item:hover {
+      background: var(--tm-hover);
+      color: var(--tm-text);
+    }
+
+    .chat-item.active {
+      background: var(--tm-elevated);
+      color: var(--tm-text);
+      font-weight: 500;
+      box-shadow: var(--tm-shadow-card);
+    }
+
+    .chat-item-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--tm-border);
+      padding: 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .footer-btn {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--tm-text-muted);
+      transition: background-color 130ms ease, color 130ms ease;
+      white-space: nowrap;
+    }
+
+    .footer-btn:hover {
+      background: var(--tm-hover);
+      color: var(--tm-text);
+    }
+
+    .footer-btn-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .theme-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .swatch-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(128, 128, 128, 0.25);
+    }
+
+    .theme-popover {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: calc(100% + 6px);
+      background: var(--tm-elevated);
+      border: 1px solid var(--tm-border-strong);
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: var(--tm-shadow-popover);
+      z-index: 40;
+      animation: popover-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .theme-popover-title {
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tm-text-subtle);
+      padding: 4px 8px 6px;
+    }
+
+    .theme-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--tm-text-muted);
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .theme-option:hover { background: var(--tm-hover); color: var(--tm-text); }
+    .theme-option.active {
+      background: var(--tm-accent-soft);
+      color: var(--tm-accent-text);
+      font-weight: 500;
+    }
+
+    /* Main Panel */
+    .main-panel {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--tm-bg);
+      position: relative;
+    }
+
+    .main-header {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--tm-border);
+      background: var(--tm-bg);
+    }
+
+    .main-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      align-items: center;
+      justify-content: center;
+      color: var(--tm-text-subtle);
+      flex-shrink: 0;
+    }
+
+    .mobile-menu-btn:hover { background: var(--tm-hover); color: var(--tm-text); }
+
+    .chat-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tm-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .main-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .model-meta {
+      font-size: 12.5px;
+      color: var(--tm-text-subtle);
+      white-space: nowrap;
+    }
+
+    .btn-header {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+      color: var(--tm-text-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+    }
+
+    .btn-header:hover {
+      border-color: var(--tm-border-strong);
+      background: var(--tm-hover);
+      color: var(--tm-text);
+    }
+
+    .btn-header.has-pins {
+      border-color: var(--tm-accent-border);
+      background: var(--tm-accent-soft);
+      color: var(--tm-accent-text);
+    }
+
+    .btn-header.has-pins:hover { background: var(--tm-accent-soft-hover); }
+
+    .btn-header.active {
+      border-color: var(--tm-accent);
+      background: var(--tm-accent);
+      color: var(--tm-accent-fg);
+    }
+
+    /* Stream */
+    .stream-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 28px;
+    }
+
+    .stream-scroll.empty-glow {
+      background-image: radial-gradient(ellipse 72% 48% at 50% -6%, var(--tm-glow), transparent 72%);
+    }
+
+    .stream-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Empty state */
+    .empty-state {
+      max-width: 680px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px 0;
+    }
+
+    .empty-eyebrow {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--tm-accent-text);
+    }
+
+    .empty-heading {
+      margin: 8px 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+      color: var(--tm-text);
+    }
+
+    .empty-sub {
+      margin: 10px 0 0;
+      max-width: 54ch;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--tm-text-subtle);
+    }
+
+    .starter-grid {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .starter-card {
+      text-align: left;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+      box-shadow: var(--tm-shadow-card);
+      transition: border-color 140ms ease, transform 140ms ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .starter-card:hover {
+      border-color: var(--tm-accent-border);
+      transform: translateY(-1px);
+    }
+
+    .starter-card-title {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--tm-text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .starter-card-text {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--tm-text-subtle);
+    }
+
+    /* Messages */
+    .msg-row {
+      position: relative;
+      border-radius: 14px;
+      padding: 10px 12px;
+      transition: background-color 140ms ease;
+    }
+
+    .msg-row.user-row {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .msg-row.highlighted {
+      animation: jump-highlight 1.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .user-bubble {
+      max-width: 85%;
+      background: var(--tm-bubble);
+      color: var(--tm-text);
+      border-radius: 16px;
+      border-bottom-right-radius: 5px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .assistant-block {
+      width: 100%;
+    }
+
+    .msg-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 5px;
+      min-height: 22px;
+    }
+
+    .msg-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--tm-text-subtle);
+      flex-wrap: wrap;
+    }
+
+    .meta-author {
+      font-family: var(--font-display);
+      font-weight: 600;
+      color: var(--tm-text);
+    }
+
+    .meta-pinned {
+      color: var(--tm-accent-text);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .meta-link {
+      color: var(--tm-accent-text);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    .meta-link:hover { text-decoration: underline; }
+
+    .msg-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 130ms ease;
+    }
+
+    .msg-row:hover .msg-actions,
+    .msg-row:focus-within .msg-actions,
+    .msg-actions.always-visible {
+      opacity: 1;
+    }
+
+    .action-btn {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-text-subtle);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .action-btn:hover {
+      background: var(--tm-hover);
+      color: var(--tm-text);
+      border-color: var(--tm-border);
+    }
+
+    .action-btn.pinned-active {
+      color: var(--tm-accent-text);
+      background: var(--tm-accent-soft);
+      border-color: var(--tm-accent-border);
+    }
+
+    .summary-card {
+      border: 1px solid var(--tm-accent-border);
+      background: var(--tm-accent-soft);
+      border-radius: 13px;
+      padding: 12px 14px;
+    }
+
+    .summary-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-accent-text);
+      margin-bottom: 6px;
+    }
+
+    /* Markdown prose */
+    .prose {
+      font-size: 14.5px;
+      line-height: 1.62;
+      color: var(--tm-text);
+    }
+
+    .prose p { margin: 0 0 10px; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose h3 {
+      font-family: var(--font-display);
+      font-size: 14.5px;
+      font-weight: 600;
+      margin: 14px 0 6px;
+      color: var(--tm-text);
+    }
+    .prose h3:first-child { margin-top: 0; }
+    .prose ul, .prose ol { margin: 6px 0 10px; padding-left: 20px; }
+    .prose li { margin: 4px 0; }
+    .prose strong { font-weight: 600; color: var(--tm-text); }
+    .prose code.inline-code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--tm-inline-code-bg);
+      color: var(--tm-inline-code-text);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 12px;
+      font-size: 13px;
+      border: 1px solid var(--tm-border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: block;
+      overflow-x: auto;
+    }
+
+    .prose thead { background: var(--tm-surface); }
+    .prose th, .prose td {
+      padding: 8px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--tm-border);
+      white-space: nowrap;
+    }
+    .prose th {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--tm-text-muted);
+    }
+    .prose td { font-variant-numeric: tabular-nums; }
+    .prose tr:last-child td { border-bottom: 0; }
+
+    /* Artifact card inside message */
+    .artifact-card {
+      margin-top: 10px;
+      border: 1px solid var(--tm-border);
+      border-radius: 13px;
+      background: var(--tm-surface);
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .artifact-card-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .artifact-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--tm-accent-soft);
+      color: var(--tm-accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .artifact-title {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--tm-text);
+    }
+
+    .artifact-sub {
+      font-size: 12px;
+      color: var(--tm-text-subtle);
+    }
+
+    .btn-open-preview {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 9px;
+      background: var(--tm-accent);
+      color: var(--tm-accent-fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 130ms ease;
+    }
+
+    .btn-open-preview:hover { background: var(--tm-accent-hover); }
+
+    /* Inline thread pill-free link */
+    .thread-indicator-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .thread-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      margin-left: -8px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--tm-accent-text);
+      font-variant-numeric: tabular-nums;
+      transition: background-color 120ms ease;
+    }
+
+    .thread-trigger:hover { background: var(--tm-accent-soft); }
+    .thread-trigger.active-thread { background: var(--tm-accent-soft); }
+
+    .thread-preview-snippet {
+      font-size: 12px;
+      color: var(--tm-text-subtle);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 320px;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      flex-shrink: 0;
+      padding: 8px 20px 16px;
+      background: var(--tm-bg);
+    }
+
+    .composer-box {
+      max-width: 720px;
+      margin: 0 auto;
+      border: 1px solid var(--tm-border-strong);
+      border-radius: 16px;
+      background: var(--tm-elevated);
+      box-shadow: var(--tm-shadow-composer);
+      padding: 10px 12px 9px;
+      transition: border-color 140ms ease;
+    }
+
+    .composer-box:focus-within { border-color: var(--tm-accent); }
+
+    .composer-textarea {
+      width: 100%;
+      resize: none;
+      border: 0;
+      background: transparent;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--tm-text);
+      min-height: 24px;
+      max-height: 110px;
+      outline: none;
+    }
+
+    .composer-textarea::placeholder { color: var(--tm-text-subtle); }
+
+    .composer-toolbar {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-text-subtle);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .mode-btn:hover { background: var(--tm-hover); color: var(--tm-text); }
+    .mode-btn.active {
+      background: var(--tm-accent-soft);
+      color: var(--tm-accent-text);
+    }
+
+    .composer-hint {
+      font-size: 11.5px;
+      color: var(--tm-text-subtle);
+      white-space: nowrap;
+    }
+
+    .send-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 9px;
+      background: var(--tm-accent);
+      color: var(--tm-accent-fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 130ms ease, opacity 130ms ease;
+    }
+
+    .send-btn:hover { background: var(--tm-accent-hover); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Right Panel */
+    .right-panel {
+      width: 400px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--tm-surface);
+      border-left: 1px solid var(--tm-border);
+      animation: panel-slide-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 25;
+    }
+
+    .right-panel.preview-wide { width: 440px; }
+    .right-panel.hidden { display: none; }
+
+    .right-header {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--tm-border);
+      background: var(--tm-surface);
+    }
+
+    .right-header-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--tm-text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .icon-close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--tm-text-subtle);
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .icon-close-btn:hover { background: var(--tm-hover); color: var(--tm-text); }
+
+    .right-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+    }
+
+    .thread-parent-box {
+      border: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+
+    .thread-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .thread-divider-line {
+      flex: 1;
+      height: 1px;
+      background: var(--tm-border);
+    }
+
+    .right-footer {
+      flex-shrink: 0;
+      border-top: 1px solid var(--tm-border);
+      padding: 12px 14px 14px;
+      background: var(--tm-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .btn-summarize {
+      width: 100%;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+      color: var(--tm-text);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease;
+    }
+
+    .btn-summarize:hover:not(:disabled) {
+      border-color: var(--tm-accent-border);
+      background: var(--tm-accent-soft);
+      color: var(--tm-accent-text);
+    }
+
+    .btn-summarize:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Pinned list */
+    .pinned-card {
+      border: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
+
+    .pinned-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--tm-text-subtle);
+    }
+
+    .pinned-card-body {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--tm-text);
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .pinned-card-actions {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Preview panel */
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--tm-border);
+      background: var(--tm-elevated);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--tm-surface-2);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-text-subtle);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .seg-btn.active {
+      background: var(--tm-elevated);
+      color: var(--tm-text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .preview-stage {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+      background: var(--tm-surface);
+    }
+
+    .preview-iframe {
+      width: 100%;
+      height: 100%;
+      border: 1px solid var(--tm-border);
+      border-radius: 12px;
+      background: #ffffff;
+      transition: max-width 180ms ease;
+    }
+
+    .preview-iframe.mobile-frame { max-width: 340px; }
+
+    .code-view {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--tm-code-border);
+      background: var(--tm-code-bg);
+      color: var(--tm-code-text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .streaming-caret {
+      display: inline-block;
+      width: 7px;
+      height: 14px;
+      margin-left: 3px;
+      vertical-align: -2px;
+      background: var(--tm-accent);
+      border-radius: 2px;
+      animation: caret-blink 0.9s steps(2, start) infinite;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 28;
+    }
+
+    .sidebar-backdrop.open { display: block; }
+
+    @keyframes caret-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    @keyframes panel-slide-in {
+      from { opacity: 0; transform: translateX(12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes popover-in {
+      from { opacity: 0; transform: translateY(4px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes jump-highlight {
+      0% { background-color: var(--tm-highlight-start); box-shadow: 0 0 0 1px var(--tm-highlight-ring); }
+      75% { background-color: var(--tm-highlight-start); box-shadow: 0 0 0 1px var(--tm-highlight-ring); }
+      100% { background-color: transparent; box-shadow: 0 0 0 1px transparent; }
+    }
+
+    @media (max-width: 1020px) {
+      .right-panel, .right-panel.preview-wide {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: min(410px, 92vw);
+        box-shadow: var(--tm-shadow-popover);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .model-meta, .composer-hint { display: none; }
+      .starter-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const THEMES = [
+        { id: 'crisp-light', name: 'Cloud Light', tone: 'Light', swatches: ['#FFFFFF', '#EDF2FA', '#2B5FC4'] },
+        { id: 'sunlit-sage', name: 'Sunlit Sage', tone: 'Light', swatches: ['#F8FBF6', '#DCECD6', '#146C43'] },
+        { id: 'warm-apricot', name: 'Warm Apricot', tone: 'Light', swatches: ['#FFFAF3', '#F7DABC', '#C2410C'] },
+        { id: 'coastal-teal', name: 'Coastal Teal', tone: 'Dark', swatches: ['#0E222E', '#1A3C4F', '#2DD4BF'] },
+        { id: 'midnight-slate', name: 'Midnight Slate', tone: 'Dark', swatches: ['#0A101E', '#1C2940', '#60A5FA'] },
+        { id: 'monochrome-light', name: 'Monochrome', tone: 'Light', swatches: ['#FFFFFF', '#E9E9EC', '#141417'] },
+        { id: 'monochrome-dark', name: 'Monochrome Dark', tone: 'Dark', swatches: ['#09090B', '#1C1C21', '#F5F5F7'] },
+      ];
+
+      const ICONS = {
+        plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+        pin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+        thread: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+        code: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+        play: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+        send: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>',
+        stop: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+        close: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+        palette: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>',
+        reset: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+        sparkle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>',
+        arrowUpRight: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>',
+        menu: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+        monitor: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+        phone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
+        copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+        check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      };
+
+      const FOCUS_TIMER_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Focus Timer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8fafc; color: #0f172a; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .card { width: 100%; max-width: 320px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 24px 20px; text-align: center; box-shadow: 0 10px 28px rgba(15,23,42,0.06); }
+  .modes { display: flex; gap: 5px; background: #f1f5f9; padding: 4px; border-radius: 11px; margin-bottom: 22px; }
+  .modes button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 500; color: #475569; cursor: pointer; white-space: nowrap; }
+  .modes button.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,0.08); }
+  .time { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+  .label { font-size: 12.5px; color: #64748b; margin-bottom: 22px; }
+  .actions { display: flex; gap: 10px; justify-content: center; }
+  .primary { background: #2b5fc4; color: #fff; border: 0; padding: 9px 22px; border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .primary:hover { background: #214da3; }
+  .secondary { background: #f1f5f9; color: #334155; border: 0; padding: 9px 15px; border-radius: 10px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+  .secondary:hover { background: #e2e8f0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="modes">
+      <button class="active" data-min="25">Deep Work</button>
+      <button data-min="5">Short Break</button>
+      <button data-min="15">Long Break</button>
+    </div>
+    <div class="time" id="display">25:00</div>
+    <div class="label" id="status">Ready for a focused session</div>
+    <div class="actions">
+      <button class="primary" id="toggle">Start</button>
+      <button class="secondary" id="reset">Reset</button>
+    </div>
+  </div>
+  <script>
+    let duration = 25 * 60, remaining = duration, timer = null;
+    const display = document.getElementById('display');
+    const statusEl = document.getElementById('status');
+    const toggleBtn = document.getElementById('toggle');
+    const render = () => {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      display.textContent = m + ':' + s;
+    };
+    const stop = () => { clearInterval(timer); timer = null; toggleBtn.textContent = 'Start'; };
+    toggleBtn.onclick = () => {
+      if (timer) { stop(); statusEl.textContent = 'Paused'; return; }
+      toggleBtn.textContent = 'Pause';
+      statusEl.textContent = 'In session — stay with one thread';
+      timer = setInterval(() => {
+        if (remaining > 0) { remaining -= 1; render(); }
+        else { stop(); statusEl.textContent = 'Session complete'; }
+      }, 1000);
+    };
+    document.getElementById('reset').onclick = () => { stop(); remaining = duration; render(); statusEl.textContent = 'Ready for a focused session'; };
+    document.querySelectorAll('.modes button').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.modes button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        stop();
+        duration = Number(btn.dataset.min) * 60;
+        remaining = duration;
+        render();
+        statusEl.textContent = 'Ready for ' + btn.textContent.toLowerCase();
+      };
+    });
+  <\/script>
+</body>
+</html>`;
+
+      const HABIT_TRACKER_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Daily Habits</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8fafc; color: #0f172a; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .card { width: 100%; max-width: 340px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 22px; box-shadow: 0 10px 28px rgba(15,23,42,0.06); }
+  h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .sub { font-size: 12.5px; color: #64748b; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 11px; cursor: pointer; background: #fff; font-size: 13.5px; }
+  .row.done { background: #eaf1fd; border-color: #bed3f6; color: #1f4ca3; text-decoration: line-through; }
+  .box { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid #94a3b8; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .row.done .box { background: #2b5fc4; border-color: #2b5fc4; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Daily Habits</h2>
+    <div class="sub" id="summary">1 of 3 complete today</div>
+    <div class="list" id="list"></div>
+  </div>
+  <script>
+    const items = [
+      { label: '25-minute deep work block', done: true },
+      { label: 'Sketch one new interaction idea', done: false },
+      { label: 'Evening walk without phone', done: false }
+    ];
+    const list = document.getElementById('list');
+    const summary = document.getElementById('summary');
+    function draw() {
+      const count = items.filter(i => i.done).length;
+      summary.textContent = count + ' of ' + items.length + ' complete today';
+      list.innerHTML = '';
+      items.forEach((item, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'row' + (item.done ? ' done' : '');
+        el.innerHTML = '<span>' + item.label + '</span><span class="box">' + (item.done ? '✓' : '') + '</span>';
+        el.onclick = () => { items[idx].done = !items[idx].done; draw(); };
+        list.appendChild(el);
+      });
+    }
+    draw();
+  <\/script>
+</body>
+</html>`;
+
+      function createSeedData() {
+        return {
+          chats: [
+            { id: 'c-pricing', title: 'Pricing model for Indie Studio', group: 'Today' },
+            { id: 'c-focus', title: 'Interactive Focus Timer', group: 'Today' },
+            { id: 'c-lisbon', title: '4-day Lisbon route & food spots', group: 'Today' },
+            { id: 'c-tokens', title: 'Design tokens & WCAG AA contrast', group: 'Yesterday' },
+            { id: 'c-launch', title: 'Q2 launch checklist & press kit', group: 'Earlier' },
+          ],
+          messages: [
+            // Chat 1: Pricing
+            {
+              id: 'm-p-u1',
+              chatId: 'c-pricing',
+              parentId: null,
+              role: 'user',
+              content: 'Help me design a calm, transparent pricing structure for our local-first desktop workspace. Zero credit math, no dark patterns, and a genuinely useful free tier.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-a1',
+              chatId: 'c-pricing',
+              parentId: null,
+              role: 'assistant',
+              content:
+                'Keep it to **two clear choices** so visitors decide in under ten seconds instead of comparing a 20-row feature matrix.\n\n' +
+                '| Tier | Price | Best For | Included |\n' +
+                '| --- | --- | --- | --- |\n' +
+                '| **Core** | Free forever | Solo local work | Unlimited chats, threads, pinned context |\n' +
+                '| **Pro** | $14 / month | Multi-device users | Encrypted sync, shared links, early builds |\n\n' +
+                '### Three principles that build trust\n' +
+                '1. **Never gate local export.** People commit faster when their archive stays portable in Markdown and JSON.\n' +
+                '2. **Charge for convenience, not friction.** Avoid capping message counts or thread depth locally.\n' +
+                '3. **Explain the upgrade trigger in one sentence.** Work locally for free, upgrade only when you want sync.',
+              isPinned: true,
+            },
+            // Thread on m-p-a1
+            {
+              id: 'm-p-t1-u1',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a1',
+              role: 'user',
+              content: 'What if we offer a one-time $49 license with a year of updates instead of a monthly subscription for solo creators?',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-t1-a1',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a1',
+              role: 'assistant',
+              content:
+                'A **$49 perpetual fallback license** fits a local-first tool remarkably well.\n\n' +
+                '- **Higher day-one conversion:** Removes subscription fatigue while capturing ~3.5 months of revenue upfront.\n' +
+                '- **Clear value boundary:** The build you install stays yours forever; optional renewal ($29/yr) unlocks new releases.\n' +
+                '- **Clean cloud separation:** Keep encrypted sync as a separate optional add-on since it carries ongoing server costs.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-t1-u2',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a1',
+              role: 'user',
+              content: 'Love that split. Lock in: Free local Core, $49 one-time Pro desktop license, and optional $9/mo Sync add-on.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-t1-a2',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a1',
+              role: 'assistant',
+              content:
+                'Locked in — that gives you a crisp three-beat story:\n\n' +
+                '- **Core ($0):** Unlimited local threads, pinned context, and Markdown export.\n' +
+                '- **Pro License ($49 once):** Own the desktop build forever + 12 months of updates.\n' +
+                '- **Sync Add-on ($9/mo):** Optional end-to-end encrypted sync across devices.',
+              isPinned: true,
+            },
+            // Thread summary in main
+            {
+              id: 'm-p-sum',
+              chatId: 'c-pricing',
+              parentId: null,
+              role: 'assistant',
+              sourceThreadId: 'm-p-a1',
+              sourceKind: 'summary',
+              content:
+                '**Pricing direction finalized:** Keep **Core** free forever locally, replace monthly Pro with a **$49 one-time perpetual desktop license** (1 year of updates included), and offer **encrypted Sync as an optional $9/mo add-on**.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-u2',
+              chatId: 'c-pricing',
+              parentId: null,
+              role: 'user',
+              content: 'Now write the pricing page headline and short FAQ so it reads calm and confident.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-a2',
+              chatId: 'c-pricing',
+              parentId: null,
+              role: 'assistant',
+              content:
+                '### Pricing Hero\n' +
+                '**Own your workspace. Subscribe only when you need sync.**\n' +
+                'Start free on your computer with full local ownership. Upgrade once for the Pro desktop license, or add encrypted sync whenever you work across devices.\n\n' +
+                '### Short FAQ\n' +
+                '- **What happens after my first year of updates?** Your installed version keeps working forever. Renewing is completely optional.\n' +
+                '- **Do I need Sync to back up my chats?** No — export your entire workspace cleanly anytime.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-t2-u1',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a2',
+              role: 'user',
+              content: 'Give me 3 punchier headlines under 7 words.',
+              isPinned: false,
+            },
+            {
+              id: 'm-p-t2-a1',
+              chatId: 'c-pricing',
+              parentId: 'm-p-a2',
+              role: 'assistant',
+              content:
+                '1. **Pay once. Sync only if needed.**\n' +
+                '2. **Simple pricing for calm software.**\n' +
+                '3. **Free locally. Yours forever with Pro.**',
+              isPinned: false,
+            },
+
+            // Chat 2: Build preview Focus Timer
+            {
+              id: 'm-f-u1',
+              chatId: 'c-focus',
+              parentId: null,
+              role: 'user',
+              content: 'Build a clean Pomodoro focus timer with Deep Work, Short Break, and Long Break presets.',
+              isPinned: false,
+            },
+            {
+              id: 'm-f-a1',
+              chatId: 'c-focus',
+              parentId: null,
+              role: 'assistant',
+              content:
+                'Here is a self-contained focus timer with tabular numerals and three session presets. Click **Open preview** below to test it live side by side.',
+              artifact: { title: 'Interactive Focus Timer', subtitle: 'HTML / CSS / JS · Live sandbox', code: FOCUS_TIMER_HTML },
+              isPinned: false,
+            },
+            {
+              id: 'm-f-t1-u1',
+              chatId: 'c-focus',
+              parentId: 'm-f-a1',
+              role: 'user',
+              content: 'Which keyboard shortcuts would make this feel effortless on desktop?',
+              isPinned: false,
+            },
+            {
+              id: 'm-f-t1-a1',
+              chatId: 'c-focus',
+              parentId: 'm-f-a1',
+              role: 'assistant',
+              content:
+                'Keep it to three zero-conflict shortcuts:\n' +
+                '- **`Space`** — Start or pause the active session\n' +
+                '- **`R`** — Reset the current countdown\n' +
+                '- **`1 / 2 / 3`** — Switch between Deep Work, Short Break, and Long Break',
+              isPinned: false,
+            },
+
+            // Chat 3: Lisbon
+            {
+              id: 'm-l-u1',
+              chatId: 'c-lisbon',
+              parentId: null,
+              role: 'user',
+              content: 'Plan a walkable 4-day trip to Lisbon focused on architecture, miradouros, and great local food. Staying near Príncipe Real with no rental car.',
+              isPinned: true,
+            },
+            {
+              id: 'm-l-a1',
+              chatId: 'c-lisbon',
+              parentId: null,
+              role: 'assistant',
+              content:
+                'Staying in **Príncipe Real** is ideal — you can walk downhill into Chiado, Baixa, and Santos every morning.\n\n' +
+                '- **Day 1 — Príncipe Real & Chiado:** Botanical Garden, Carmo Convent ruins, sunset at Miradouro de São Pedro de Alcântara.\n' +
+                '- **Day 2 — Alfama & Graça:** Early walk before tour buses, Azulejo Museum, dinner at a neighborhood tasca.\n' +
+                '- **Day 3 — Alcântara & Belém (Tram 15E):** MAAT waterfront roof, Jerónimos cloisters, warm pastéis.\n' +
+                '- **Day 4 — Sintra by train:** Quinta da Regaleira gardens early, coastal lunch back in Cascais.',
+              isPinned: false,
+            },
+            {
+              id: 'm-l-t1-u1',
+              chatId: 'c-lisbon',
+              parentId: 'm-l-a1',
+              role: 'user',
+              content: 'Best specialty coffee spots within a 10-minute walk of Príncipe Real?',
+              isPinned: false,
+            },
+            {
+              id: 'm-l-t1-a1',
+              chatId: 'c-lisbon',
+              parentId: 'm-l-a1',
+              role: 'assistant',
+              content:
+                'Three standouts right nearby:\n' +
+                '- **Fábrica Coffee Roasters** — bright washed filter roasts.\n' +
+                '- **Comoba** — calm courtyard espresso before 9am.\n' +
+                '- **Copenhagen Coffee Lab** — pour-overs and cardamom buns just off the garden.',
+              isPinned: false,
+            },
+
+            // Chat 4: Tokens
+            {
+              id: 'm-t-u1',
+              chatId: 'c-tokens',
+              parentId: null,
+              role: 'user',
+              content: 'Audit our surface hierarchy for a calm neutral-slate theme so borders stay quiet without losing WCAG AA contrast.',
+              isPinned: false,
+            },
+            {
+              id: 'm-t-a1',
+              chatId: 'c-tokens',
+              parentId: null,
+              role: 'assistant',
+              content:
+                'Separate canvas, sidebar, and elevated cards by **2–3% lightness** rather than heavy drop shadows:\n\n' +
+                '- **Primary ink:** `#0F172A` on `#FFFFFF` (17.7:1 contrast)\n' +
+                '- **Subtle metadata:** `#5D6E87` on `#FFFFFF` (5.2:1 contrast — AA verified)\n' +
+                '- **Hairline borders:** `1px solid #E1E8F2` so panels breathe without visual noise',
+              isPinned: true,
+            },
+
+            // Chat 5: Launch
+            {
+              id: 'm-q-u1',
+              chatId: 'c-launch',
+              parentId: null,
+              role: 'user',
+              content: 'Outline a tight pre-launch checklist for our desktop alpha.',
+              isPinned: false,
+            },
+            {
+              id: 'm-q-a1',
+              chatId: 'c-launch',
+              parentId: null,
+              role: 'assistant',
+              content:
+                '1. **One-command installer check** on clean Windows and macOS machines.\n' +
+                '2. **Interactive case study embed** demonstrating nested threads, pins, and Build preview.\n' +
+                '3. **Theme audit** across all 7 WCAG AA light and dark palettes.\n' +
+                '4. **Local-first privacy note** clarifying browser-only history and private `.env` API keys.',
+              isPinned: false,
+            },
+          ],
+        };
+      }
+
+      // Parse optional embed query params (?theme=midnight-slate&panel=thread|pinned|preview|closed&chat=focus)
+      const params = new URLSearchParams(window.location.search);
+      const requestedTheme = params.get('theme');
+      const initialTheme = THEMES.some((t) => t.id === requestedTheme) ? requestedTheme : 'crisp-light';
+      const requestedChat = params.get('chat');
+      const requestedPanel = params.get('panel');
+
+      let uidCounter = 1;
+      function nextId(prefix) {
+        uidCounter += 1;
+        return prefix + '-' + Date.now() + '-' + uidCounter;
+      }
+
+      let streamTimer = null;
+
+      function createInitialState(preserveThemeId) {
+        const seed = createSeedData();
+        let activeChatId = 'c-pricing';
+        let rightPanel = { mode: 'thread', parentMessageId: 'm-p-a1' };
+
+        if (requestedChat === 'focus') {
+          activeChatId = 'c-focus';
+          rightPanel = { mode: 'preview', messageId: 'm-f-a1' };
+        } else if (requestedChat === 'lisbon') {
+          activeChatId = 'c-lisbon';
+          rightPanel = { mode: 'thread', parentMessageId: 'm-l-a1' };
+        }
+
+        if (requestedPanel === 'closed') rightPanel = { mode: 'closed' };
+        else if (requestedPanel === 'pinned') rightPanel = { mode: 'pinned' };
+        else if (requestedPanel === 'preview') {
+          activeChatId = 'c-focus';
+          rightPanel = { mode: 'preview', messageId: 'm-f-a1' };
+        }
+
+        return {
+          chats: seed.chats,
+          messages: seed.messages,
+          activeChatId,
+          rightPanel,
+          themeId: preserveThemeId || initialTheme,
+          themeMenuOpen: false,
+          mobileSidebarOpen: false,
+          composerMode: 'chat',
+          mainDraft: '',
+          threadDraft: '',
+          previewTab: 'preview',
+          previewViewport: 'desktop',
+          copiedCode: false,
+          highlightedId: null,
+          streamingId: null,
+          isSummarizing: false,
+        };
+      }
+
+      let state = createInitialState(initialTheme);
+
+      function applyTheme(themeId) {
+        state.themeId = themeId;
+        document.documentElement.dataset.theme = themeId;
+      }
+      applyTheme(initialTheme);
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatInline(text) {
+        let out = escapeHtml(text);
+        out = out.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+        return out;
+      }
+
+      function renderMarkdown(md) {
+        const lines = String(md || '').split('\n');
+        let html = '';
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+
+          if (!line.trim()) {
+            i += 1;
+            continue;
+          }
+
+          // Heading ###
+          if (line.startsWith('### ')) {
+            html += '<h3>' + formatInline(line.slice(4)) + '</h3>';
+            i += 1;
+            continue;
+          }
+
+          // Table
+          if (line.trim().startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|---') || (line.trim().startsWith('|') && i + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[i + 1].trim()))) {
+            const headers = line.trim().slice(1, -1).split('|').map((c) => c.trim());
+            i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].trim().startsWith('|')) {
+              rows.push(lines[i].trim().slice(1, -1).split('|').map((c) => c.trim()));
+              i += 1;
+            }
+            html += '<table><thead><tr>' + headers.map((h) => '<th>' + formatInline(h) + '</th>').join('') + '</tr></thead><tbody>';
+            for (const r of rows) {
+              html += '<tr>' + r.map((c) => '<td>' + formatInline(c) + '</td>').join('') + '</tr>';
+            }
+            html += '</tbody></table>';
+            continue;
+          }
+
+          // Unordered list
+          if (/^[-*]\s+/.test(line.trim())) {
+            html += '<ul>';
+            while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+              html += '<li>' + formatInline(lines[i].trim().replace(/^[-*]\s+/, '')) + '</li>';
+              i += 1;
+            }
+            html += '</ul>';
+            continue;
+          }
+
+          // Ordered list
+          if (/^\d+\.\s+/.test(line.trim())) {
+            html += '<ol>';
+            while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+              html += '<li>' + formatInline(lines[i].trim().replace(/^\d+\.\s+/, '')) + '</li>';
+              i += 1;
+            }
+            html += '</ol>';
+            continue;
+          }
+
+          // Paragraph
+          const para = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !lines[i].startsWith('### ') &&
+            !lines[i].trim().startsWith('|') &&
+            !/^[-*]\s+/.test(lines[i].trim()) &&
+            !/^\d+\.\s+/.test(lines[i].trim())
+          ) {
+            para.push(lines[i]);
+            i += 1;
+          }
+          html += '<p>' + para.map(formatInline).join('<br/>') + '</p>';
+        }
+        return html;
+      }
+
+      function stopStreaming() {
+        if (streamTimer) {
+          clearInterval(streamTimer);
+          streamTimer = null;
+        }
+        state.streamingId = null;
+      }
+
+      function getPinnedForActiveChat() {
+        return state.messages.filter((m) => m.chatId === state.activeChatId && m.isPinned);
+      }
+
+      function buildSimulatedReply(prompt, options) {
+        const lower = prompt.toLowerCase();
+        const pinned = getPinnedForActiveChat();
+        const pinNote =
+          pinned.length > 0
+            ? '\n\n*Active context respected:* keeping your **' +
+              pinned.length +
+              (pinned.length === 1 ? ' pinned note' : ' pinned notes') +
+              '** in scope while answering.'
+            : '';
+
+        if (options.buildMode || /\b(build|timer|habit|widget|tracker|prototype|component)\b/.test(lower)) {
+          return {
+            content:
+              'Built a live interactive **Daily Habit Tracker** prototype based on your prompt. Click **Open preview** below to check off items and inspect the generated HTML.' +
+              pinNote,
+            artifact: {
+              title: 'Daily Habit Tracker',
+              subtitle: 'HTML / CSS / JS · Live sandbox',
+              code: HABIT_TRACKER_HTML,
+            },
+          };
+        }
+
+        if (options.isThread) {
+          return {
+            content:
+              'Exploring **"' +
+              prompt.slice(0, 56) +
+              (prompt.length > 56 ? '…' : '') +
+              '"** right inside this side branch keeps the main conversation focused.\n\n' +
+              '- **Key trade-off:** You can test variations freely here without cluttering the primary timeline.\n' +
+              '- **Next step:** Click **Publish** on this reply or **Summarize & post to main chat** below to bring the conclusion back.' +
+              pinNote,
+          };
+        }
+
+        if (/\b(price|pricing|tier|plan|license|cost|money)\b/.test(lower)) {
+          return {
+            content:
+              'For a calm pricing narrative, lead with **what stays free forever**, then frame the paid upgrade around one unmistakable moment of value:\n\n' +
+              '- **Free Core:** Unlimited local workspace on one computer.\n' +
+              '- **Pro ($49 once):** Perpetual desktop license + custom themes.\n' +
+              '- **Sync ($9/mo):** Optional encrypted sync when working across Mac, Windows, and mobile.' +
+              pinNote +
+              '\n\n*Interactive portfolio demo — try pinning this message or clicking **Reply in thread** to branch a variation.*',
+          };
+        }
+
+        if (/\b(design|theme|color|contrast|ui|ux|font)\b/.test(lower)) {
+          return {
+            content:
+              'Keep surface contrast quiet so content carries the hierarchy:\n\n' +
+              '- **Canvas vs. sidebar:** Separate panels by ~2–3% lightness plus a `1px` hairline border.\n' +
+              '- **Accent discipline:** Reserve the accent hue strictly for primary actions, active pins, and thread links.\n' +
+              '- **Live check:** Try switching between all **7 WCAG AA themes** in the bottom-left sidebar.' +
+              pinNote,
+          };
+        }
+
+        return {
+          content:
+            'Here is a concise angle on **"' +
+            prompt.slice(0, 60) +
+            (prompt.length > 60 ? '…' : '') +
+            '"**:\n\n' +
+            '1. **Clarify the core constraint first** and pin it so every follow-up stays aligned.\n' +
+            '2. **Branch open questions into a side thread** instead of derailing the main narrative.\n' +
+            '3. **Distill decisions back to main** once a branch converges.' +
+            pinNote +
+            '\n\n*Simulated response for this portfolio demo — try pinning this reply, opening a thread, or switching to **Build** mode.*',
+        };
+      }
+
+      function streamAssistantMessage(chatId, parentId, prompt, options) {
+        stopStreaming();
+        const reply = buildSimulatedReply(prompt, options);
+        const msgId = nextId('m-ai');
+        const msg = {
+          id: msgId,
+          chatId,
+          parentId,
+          role: 'assistant',
+          content: '',
+          artifact: null,
+          isPinned: false,
+        };
+        state.messages.push(msg);
+        state.streamingId = msgId;
+        render(true);
+
+        const words = reply.content.split(/(\s+)/);
+        let idx = 0;
+        streamTimer = setInterval(() => {
+          idx = Math.min(words.length, idx + 3);
+          msg.content = words.slice(0, idx).join('');
+          if (idx >= words.length) {
+            if (reply.artifact) {
+              msg.artifact = reply.artifact;
+              state.rightPanel = { mode: 'preview', messageId: msg.id };
+              state.previewTab = 'preview';
+            }
+            stopStreaming();
+          }
+          render(false, parentId ? 'thread' : 'main');
+        }, 28);
+      }
+
+      function sendMessage(scope, overrideText, overrideMode) {
+        if (state.streamingId) return;
+        const text = (overrideText !== undefined ? overrideText : scope === 'main' ? state.mainDraft : state.threadDraft).trim();
+        if (!text) return;
+
+        const chat = state.chats.find((c) => c.id === state.activeChatId);
+        if (!chat) return;
+
+        const parentId =
+          scope === 'thread' && state.rightPanel.mode === 'thread'
+            ? state.rightPanel.parentMessageId
+            : null;
+
+        if (scope === 'main') {
+          state.mainDraft = '';
+          const existingMsgs = state.messages.filter((m) => m.chatId === chat.id);
+          if (existingMsgs.length === 0 && chat.title === 'Untitled chat') {
+            chat.title = text.length > 38 ? text.slice(0, 38).trim() + '…' : text;
+          }
+        } else {
+          state.threadDraft = '';
+        }
+
+        state.messages.push({
+          id: nextId('m-u'),
+          chatId: chat.id,
+          parentId,
+          role: 'user',
+          content: text,
+          isPinned: false,
+        });
+
+        const isBuild = (overrideMode || state.composerMode) === 'build';
+        streamAssistantMessage(chat.id, parentId, text, {
+          isThread: scope === 'thread',
+          buildMode: isBuild,
+        });
+      }
+
+      function triggerHighlight(msgId) {
+        state.highlightedId = msgId;
+        render(false);
+        setTimeout(() => {
+          const el = document.querySelector('[data-msg-id="' + msgId + '"]');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 20);
+        setTimeout(() => {
+          if (state.highlightedId === msgId) {
+            state.highlightedId = null;
+            render(false);
+          }
+        }, 1900);
+      }
+
+      function summarizeActiveThread() {
+        if (state.isSummarizing || state.rightPanel.mode !== 'thread') return;
+        const parentId = state.rightPanel.parentMessageId;
+        const replies = state.messages.filter((m) => m.parentId === parentId);
+        if (replies.length === 0) return;
+
+        state.isSummarizing = true;
+        render(false);
+
+        setTimeout(() => {
+          const lastUser = [...replies].reverse().find((r) => r.role === 'user');
+          const snippet = lastUser
+            ? lastUser.content.slice(0, 96) + (lastUser.content.length > 96 ? '…' : '')
+            : 'side branch exploration';
+          const summaryMsg = {
+            id: nextId('m-sum'),
+            chatId: state.activeChatId,
+            parentId: null,
+            role: 'assistant',
+            sourceThreadId: parentId,
+            sourceKind: 'summary',
+            content:
+              '**Thread summary (' +
+              replies.length +
+              (replies.length === 1 ? ' reply' : ' replies') +
+              '):** Synthesized key takeaways around *"' +
+              snippet +
+              '"* and synced the decision back to the main timeline.',
+            isPinned: false,
+          };
+          state.messages.push(summaryMsg);
+          state.isSummarizing = false;
+          triggerHighlight(summaryMsg.id);
+        }, 550);
+      }
+
+      function publishReplyToMain(replyId) {
+        const reply = state.messages.find((m) => m.id === replyId);
+        if (!reply || !reply.parentId) return;
+        const published = {
+          id: nextId('m-pub'),
+          chatId: reply.chatId,
+          parentId: null,
+          role: 'assistant',
+          sourceThreadId: reply.parentId,
+          sourceKind: 'published',
+          content: reply.content,
+          isPinned: false,
+        };
+        state.messages.push(published);
+        triggerHighlight(published.id);
+      }
+
+      function renderMessageHtml(msg, variant) {
+        const isUser = msg.role === 'user';
+        const isHighlighted = state.highlightedId === msg.id;
+        const isStreaming = state.streamingId === msg.id;
+        const replies = variant === 'main' ? state.messages.filter((m) => m.parentId === msg.id) : [];
+        const isActiveThread =
+          state.rightPanel.mode === 'thread' && state.rightPanel.parentMessageId === msg.id;
+
+        if (isUser) {
+          return (
+            '<div class="msg-row user-row' +
+            (isHighlighted ? ' highlighted' : '') +
+            '" data-msg-id="' +
+            msg.id +
+            '">' +
+            '<div class="user-bubble">' +
+            escapeHtml(msg.content) +
+            '</div>' +
+            '<div class="msg-meta-row" style="margin-top:4px;margin-bottom:0;justify-content:flex-end;">' +
+            (msg.isPinned
+              ? '<span class="meta-pinned" style="font-size:11.5px;margin-right:6px;">' + ICONS.pin + ' Pinned</span>'
+              : '') +
+            '<div class="msg-actions' +
+            (msg.isPinned ? ' always-visible' : '') +
+            '">' +
+            '<button type="button" class="action-btn' +
+            (msg.isPinned ? ' pinned-active' : '') +
+            '" data-action="toggle-pin" data-id="' +
+            msg.id +
+            '">' +
+            ICONS.pin +
+            '<span>' +
+            (msg.isPinned ? 'Pinned' : 'Pin') +
+            '</span></button>' +
+            (variant === 'main'
+              ? '<button type="button" class="action-btn" data-action="open-thread" data-id="' +
+                msg.id +
+                '">' +
+                ICONS.thread +
+                '<span>Reply in thread</span></button>'
+              : '') +
+            '</div></div></div>'
+          );
+        }
+
+        const bodyHtml =
+          '<div class="prose">' +
+          renderMarkdown(msg.content) +
+          (isStreaming ? '<span class="streaming-caret"></span>' : '') +
+          '</div>';
+
+        const artifactHtml = msg.artifact
+          ? '<div class="artifact-card">' +
+            '<div class="artifact-card-info">' +
+            '<div class="artifact-icon">' + ICONS.code + '</div>' +
+            '<div><div class="artifact-title">' + escapeHtml(msg.artifact.title) + '</div>' +
+            '<div class="artifact-sub">' + escapeHtml(msg.artifact.subtitle) + '</div></div>' +
+            '</div>' +
+            '<button type="button" class="btn-open-preview" data-action="open-preview" data-id="' +
+            msg.id +
+            '">' +
+            ICONS.play +
+            '<span>Open preview</span></button>' +
+            '</div>'
+          : '';
+
+        if (msg.sourceKind === 'summary' || msg.sourceKind === 'published') {
+          return (
+            '<div class="msg-row' +
+            (isHighlighted ? ' highlighted' : '') +
+            '" data-msg-id="' +
+            msg.id +
+            '">' +
+            '<div class="summary-card">' +
+            '<div class="summary-kicker">' +
+            '<span style="display:inline-flex;align-items:center;gap:5px;">' +
+            ICONS.sparkle +
+            '<span>' +
+            (msg.sourceKind === 'summary' ? 'Thread summary' : 'Published from thread') +
+            '</span></span>' +
+            (msg.sourceThreadId
+              ? '<button type="button" class="meta-link" data-action="open-thread" data-id="' +
+                msg.sourceThreadId +
+                '">View source thread →</button>'
+              : '') +
+            '</div>' +
+            bodyHtml +
+            '</div></div>'
+          );
+        }
+
+        const lastReplySnippet =
+          replies.length > 0
+            ? replies[replies.length - 1].content.replace(/[*#`]/g, '').split('\n')[0].slice(0, 56)
+            : '';
+
+        const threadBarHtml =
+          variant === 'main' && replies.length > 0
+            ? '<div class="thread-indicator-row">' +
+              '<button type="button" class="thread-trigger' +
+              (isActiveThread ? ' active-thread' : '') +
+              '" data-action="open-thread" data-id="' +
+              msg.id +
+              '">' +
+              ICONS.thread +
+              '<span>' +
+              replies.length +
+              (replies.length === 1 ? ' reply' : ' replies') +
+              '</span></button>' +
+              '<span class="thread-preview-snippet">' +
+              escapeHtml(lastReplySnippet) +
+              '</span></div>'
+            : '';
+
+        const actionsHtml =
+          variant === 'thread-parent'
+            ? ''
+            : '<div class="msg-actions' +
+              (msg.isPinned ? ' always-visible' : '') +
+              '">' +
+              '<button type="button" class="action-btn' +
+              (msg.isPinned ? ' pinned-active' : '') +
+              '" data-action="toggle-pin" data-id="' +
+              msg.id +
+              '">' +
+              ICONS.pin +
+              '<span>' +
+              (msg.isPinned ? 'Pinned' : 'Pin') +
+              '</span></button>' +
+              (variant === 'main'
+                ? '<button type="button" class="action-btn" data-action="open-thread" data-id="' +
+                  msg.id +
+                  '">' +
+                  ICONS.thread +
+                  '<span>Reply in thread</span></button>'
+                : '') +
+              (variant === 'thread-reply'
+                ? '<button type="button" class="action-btn" data-action="publish-reply" data-id="' +
+                  msg.id +
+                  '">' +
+                  ICONS.arrowUpRight +
+                  '<span>Publish</span></button>'
+                : '') +
+              '</div>';
+
+        return (
+          '<div class="msg-row' +
+          (isHighlighted ? ' highlighted' : '') +
+          '" data-msg-id="' +
+          msg.id +
+          '">' +
+          '<div class="assistant-block">' +
+          '<div class="msg-meta-row">' +
+          '<div class="msg-meta-left">' +
+          '<span class="meta-author">LATRL</span>' +
+          '<span aria-hidden="true">·</span>' +
+          '<span>Helium</span>' +
+          (msg.isPinned
+            ? '<span aria-hidden="true">·</span><span class="meta-pinned">' + ICONS.pin + ' Pinned</span>'
+            : '') +
+          '</div>' +
+          actionsHtml +
+          '</div>' +
+          bodyHtml +
+          artifactHtml +
+          threadBarHtml +
+          '</div></div>'
+        );
+      }
+
+      function renderRightPanelHtml() {
+        if (state.rightPanel.mode === 'closed') {
+          return '<aside class="right-panel hidden"></aside>';
+        }
+
+        if (state.rightPanel.mode === 'thread') {
+          const parent = state.messages.find((m) => m.id === state.rightPanel.parentMessageId);
+          if (!parent) return '<aside class="right-panel hidden"></aside>';
+          const replies = state.messages.filter((m) => m.parentId === parent.id);
+          return (
+            '<aside class="right-panel">' +
+            '<div class="right-header">' +
+            '<div class="right-header-title">' + ICONS.thread + '<span>Thread</span></div>' +
+            '<button type="button" class="icon-close-btn" data-action="close-right" aria-label="Close thread">' + ICONS.close + '</button>' +
+            '</div>' +
+            '<div class="right-body scroll-area" id="thread-scroll">' +
+            '<div class="thread-parent-box">' + renderMessageHtml(parent, 'thread-parent') + '</div>' +
+            '<div class="thread-divider"><span>' +
+            (replies.length === 0 ? 'No replies yet' : replies.length + (replies.length === 1 ? ' reply' : ' replies')) +
+            '</span><div class="thread-divider-line"></div></div>' +
+            (replies.length === 0
+              ? '<p style="font-size:13px;line-height:1.55;color:var(--tm-text-subtle);margin:6px 4px;">Explore a tangent or test variations here. This branch stays isolated from unrelated main messages while keeping your pinned constraints active.</p>'
+              : replies.map((r) => renderMessageHtml(r, 'thread-reply')).join('')) +
+            '</div>' +
+            '<div class="right-footer">' +
+            '<button type="button" class="btn-summarize" data-action="summarize-thread"' +
+            (replies.length === 0 || state.isSummarizing || state.streamingId ? ' disabled' : '') +
+            '>' +
+            ICONS.sparkle +
+            '<span>' +
+            (state.isSummarizing ? 'Summarizing thread…' : 'Summarize & post to main chat') +
+            '</span></button>' +
+            '<div class="composer-box" style="margin:0;max-width:none;box-shadow:none;">' +
+            '<textarea id="thread-input" class="composer-textarea" rows="1" placeholder="Reply in thread…">' +
+            escapeHtml(state.threadDraft) +
+            '</textarea>' +
+            '<div class="composer-toolbar">' +
+            '<span class="composer-hint">Enter to send</span>' +
+            (state.streamingId
+              ? '<button type="button" class="send-btn" data-action="stop-stream">' + ICONS.stop + '<span>Stop</span></button>'
+              : '<button type="button" class="send-btn" data-action="send-thread"' +
+                (!state.threadDraft.trim() ? ' disabled' : '') +
+                '>' + ICONS.send + '<span>Send</span></button>') +
+            '</div></div></div></aside>'
+          );
+        }
+
+        if (state.rightPanel.mode === 'pinned') {
+          const pinned = getPinnedForActiveChat();
+          return (
+            '<aside class="right-panel">' +
+            '<div class="right-header">' +
+            '<div class="right-header-title">' + ICONS.pin + '<span>Pinned context (' + pinned.length + ')</span></div>' +
+            '<button type="button" class="icon-close-btn" data-action="close-right" aria-label="Close pinned">' + ICONS.close + '</button>' +
+            '</div>' +
+            '<div class="right-body scroll-area">' +
+            '<p style="font-size:12.5px;line-height:1.55;color:var(--tm-text-subtle);margin:0 0 12px;">Pinned messages stay active across every future main-chat and thread reply in this conversation.</p>' +
+            (pinned.length === 0
+              ? '<div class="pinned-card" style="text-align:center;color:var(--tm-text-subtle);font-size:13px;">No pinned notes yet. Click <strong>Pin</strong> on any message to keep a decision active.</div>'
+              : pinned
+                  .map(
+                    (m) =>
+                      '<div class="pinned-card">' +
+                      '<div class="pinned-card-head">' +
+                      '<span>' + (m.role === 'user' ? 'You' : 'LATRL') + (m.parentId ? ' · In thread' : ' · Main chat') + '</span>' +
+                      '<button type="button" class="action-btn" data-action="toggle-pin" data-id="' + m.id + '">Unpin</button>' +
+                      '</div>' +
+                      '<div class="pinned-card-body">' + escapeHtml(m.content.replace(/[*#`]/g, '')) + '</div>' +
+                      '<div class="pinned-card-actions">' +
+                      '<button type="button" class="meta-link" data-action="jump-msg" data-id="' + m.id + '">Jump to message →</button>' +
+                      '</div></div>'
+                  )
+                  .join('')) +
+            '</div></aside>'
+          );
+        }
+
+        if (state.rightPanel.mode === 'preview') {
+          const msg = state.messages.find((m) => m.id === state.rightPanel.messageId);
+          if (!msg || !msg.artifact) return '<aside class="right-panel hidden"></aside>';
+          return (
+            '<aside class="right-panel preview-wide">' +
+            '<div class="right-header">' +
+            '<div class="right-header-title">' + ICONS.code + '<span>' + escapeHtml(msg.artifact.title) + '</span></div>' +
+            '<button type="button" class="icon-close-btn" data-action="close-right" aria-label="Close preview">' + ICONS.close + '</button>' +
+            '</div>' +
+            '<div class="preview-toolbar">' +
+            '<div class="segmented">' +
+            '<button type="button" class="seg-btn' + (state.previewTab === 'preview' ? ' active' : '') + '" data-action="preview-tab" data-val="preview">Preview</button>' +
+            '<button type="button" class="seg-btn' + (state.previewTab === 'code' ? ' active' : '') + '" data-action="preview-tab" data-val="code">Code</button>' +
+            '</div>' +
+            (state.previewTab === 'preview'
+              ? '<div class="segmented">' +
+                '<button type="button" class="seg-btn' + (state.previewViewport === 'desktop' ? ' active' : '') + '" data-action="preview-vp" data-val="desktop" title="Desktop width">' + ICONS.monitor + '</button>' +
+                '<button type="button" class="seg-btn' + (state.previewViewport === 'mobile' ? ' active' : '') + '" data-action="preview-vp" data-val="mobile" title="Mobile width">' + ICONS.phone + '</button>' +
+                '</div>'
+              : '<button type="button" class="action-btn" data-action="copy-code" data-id="' + msg.id + '">' +
+                (state.copiedCode ? ICONS.check + '<span>Copied</span>' : ICONS.copy + '<span>Copy</span>') +
+                '</button>') +
+            '</div>' +
+            '<div class="preview-stage">' +
+            (state.previewTab === 'preview'
+              ? '<iframe class="preview-iframe' +
+                (state.previewViewport === 'mobile' ? ' mobile-frame' : '') +
+                '" sandbox="allow-scripts" title="' +
+                escapeHtml(msg.artifact.title) +
+                '" srcdoc="' +
+                escapeHtml(msg.artifact.code) +
+                '"></iframe>'
+              : '<pre class="code-view scroll-area">' + escapeHtml(msg.artifact.code) + '</pre>') +
+            '</div></aside>'
+          );
+        }
+
+        return '<aside class="right-panel hidden"></aside>';
+      }
+
+      function render(preserveFocus, autoScrollScope) {
+        const activeFocusId = preserveFocus && document.activeElement ? document.activeElement.id : null;
+        const activeChat = state.chats.find((c) => c.id === state.activeChatId) || state.chats[0];
+        const mainMsgs = state.messages.filter((m) => m.chatId === activeChat.id && m.parentId === null);
+        const pinnedCount = getPinnedForActiveChat().length;
+        const activeTheme = THEMES.find((t) => t.id === state.themeId) || THEMES[0];
+
+        const groups = ['Today', 'Yesterday', 'Earlier'];
+        let chatListHtml = '';
+        for (const g of groups) {
+          const items = state.chats.filter((c) => c.group === g);
+          if (items.length === 0) continue;
+          chatListHtml += '<div class="chat-group-label">' + g + '</div>';
+          for (const c of items) {
+            chatListHtml +=
+              '<button type="button" class="chat-item' +
+              (c.id === activeChat.id ? ' active' : '') +
+              '" data-action="select-chat" data-id="' +
+              c.id +
+              '"><span class="chat-item-title">' +
+              escapeHtml(c.title) +
+              '</span></button>';
+          }
+        }
+
+        const themePopoverHtml = state.themeMenuOpen
+          ? '<div class="theme-popover">' +
+            '<div class="theme-popover-title">Appearance (7 WCAG AA themes)</div>' +
+            THEMES.map(
+              (t) =>
+                '<button type="button" class="theme-option' +
+                (t.id === state.themeId ? ' active' : '') +
+                '" data-action="set-theme" data-val="' +
+                t.id +
+                '">' +
+                '<span>' + t.name + '</span>' +
+                '<span class="theme-swatches">' +
+                t.swatches.map((s) => '<span class="swatch-dot" style="background:' + s + '"></span>').join('') +
+                '</span></button>'
+            ).join('') +
+            '</div>'
+          : '';
+
+        const mainBodyHtml =
+          mainMsgs.length === 0
+            ? '<div class="empty-state">' +
+              '<div class="empty-eyebrow">LATRL</div>' +
+              '<h2 class="empty-heading">Think and build in threads.</h2>' +
+              '<p class="empty-sub">Start a conversation below, branch tangents into focused side threads, or switch to <strong>Build</strong> to generate a live interactive preview.</p>' +
+              '<div class="starter-grid">' +
+              '<button type="button" class="starter-card" data-action="starter" data-mode="build" data-text="Build a clean daily habit tracker where I can check off habits and see my daily progress.">' +
+              '<div class="starter-card-title">' + ICONS.code + '<span>Build an app</span></div>' +
+              '<div class="starter-card-text">Generate a working habit tracker and inspect it in the side preview.</div></button>' +
+              '<button type="button" class="starter-card" data-action="starter" data-mode="chat" data-text="Help me compare a one-time license vs. a monthly subscription for a local-first creative tool.">' +
+              '<div class="starter-card-title">' + ICONS.thread + '<span>Explore pricing</span></div>' +
+              '<div class="starter-card-text">Compare models, pin your decision, and branch follow-ups into threads.</div></button>' +
+              '<button type="button" class="starter-card" data-action="starter" data-mode="chat" data-text="Audit our dark mode surface hierarchy and contrast ratios for WCAG AA accessibility.">' +
+              '<div class="starter-card-title">' + ICONS.palette + '<span>Refine UI contrast</span></div>' +
+              '<div class="starter-card-text">Review surface tokens and test across 7 light and dark themes.</div></button>' +
+              '</div></div>'
+            : '<div class="stream-inner">' +
+              mainMsgs.map((m) => renderMessageHtml(m, 'main')).join('') +
+              '</div>';
+
+        const appEl = document.getElementById('app');
+        appEl.innerHTML =
+          '<div class="sidebar-backdrop' + (state.mobileSidebarOpen ? ' open' : '') + '" data-action="close-sidebar"></div>' +
+          '<aside class="sidebar' + (state.mobileSidebarOpen ? ' mobile-open' : '') + '">' +
+          '<div class="sidebar-header">' +
+          '<span class="brand">LATRL</span>' +
+          '<button type="button" class="mobile-menu-btn" data-action="close-sidebar" aria-label="Close sidebar">' + ICONS.close + '</button>' +
+          '</div>' +
+          '<div class="sidebar-actions">' +
+          '<button type="button" class="btn-primary" data-action="new-chat">' + ICONS.plus + '<span>New chat</span></button>' +
+          '</div>' +
+          '<div class="chat-list scroll-area">' + chatListHtml + '</div>' +
+          '<div class="sidebar-footer">' +
+          themePopoverHtml +
+          '<button type="button" class="footer-btn" data-action="toggle-theme-menu">' +
+          '<span class="footer-btn-left">' + ICONS.palette + '<span>' + escapeHtml(activeTheme.name) + '</span></span>' +
+          '<span class="theme-swatches">' +
+          activeTheme.swatches.map((s) => '<span class="swatch-dot" style="background:' + s + '"></span>').join('') +
+          '</span></button>' +
+          '<button type="button" class="footer-btn" data-action="reset-demo">' +
+          '<span class="footer-btn-left">' + ICONS.reset + '<span>Reset demo</span></span>' +
+          '</button>' +
+          '</div></aside>' +
+          '<main class="main-panel">' +
+          '<header class="main-header">' +
+          '<div class="main-header-left">' +
+          '<button type="button" class="mobile-menu-btn" data-action="open-sidebar" aria-label="Open sidebar">' + ICONS.menu + '</button>' +
+          '<h1 class="chat-title">' + escapeHtml(activeChat.title) + '</h1>' +
+          '</div>' +
+          '<div class="main-header-right">' +
+          '<span class="model-meta">Helium · Low</span>' +
+          '<button type="button" class="btn-header' +
+          (state.rightPanel.mode === 'pinned' ? ' active' : pinnedCount > 0 ? ' has-pins' : '') +
+          '" data-action="toggle-pinned">' +
+          ICONS.pin +
+          '<span>Pinned (' + pinnedCount + ')</span></button>' +
+          '</div></header>' +
+          '<div class="stream-scroll scroll-area' + (mainMsgs.length === 0 ? ' empty-glow' : '') + '" id="main-scroll">' +
+          mainBodyHtml +
+          '</div>' +
+          '<div class="composer-wrap">' +
+          '<div class="composer-box">' +
+          '<textarea id="main-input" class="composer-textarea" rows="1" placeholder="' +
+          (state.composerMode === 'build'
+            ? 'Describe an interactive interface to build…'
+            : 'Message LATRL… (try typing a question)') +
+          '">' + escapeHtml(state.mainDraft) + '</textarea>' +
+          '<div class="composer-toolbar">' +
+          '<div class="mode-group">' +
+          '<button type="button" class="mode-btn' + (state.composerMode === 'chat' ? ' active' : '') + '" data-action="set-mode" data-val="chat">' + ICONS.thread + '<span>Chat</span></button>' +
+          '<button type="button" class="mode-btn' + (state.composerMode === 'build' ? ' active' : '') + '" data-action="set-mode" data-val="build">' + ICONS.code + '<span>Build</span></button>' +
+          '</div>' +
+          '<div style="display:inline-flex;align-items:center;gap:10px;">' +
+          '<span class="composer-hint">Interactive demo</span>' +
+          (state.streamingId
+            ? '<button type="button" class="send-btn" data-action="stop-stream">' + ICONS.stop + '<span>Stop</span></button>'
+            : '<button type="button" class="send-btn" data-action="send-main"' +
+              (!state.mainDraft.trim() ? ' disabled' : '') +
+              '>' + ICONS.send + '<span>Send</span></button>') +
+          '</div></div></div></div></main>' +
+          renderRightPanelHtml();
+
+        bindInputs();
+
+        if (activeFocusId) {
+          const el = document.getElementById(activeFocusId);
+          if (el) {
+            el.focus();
+            if (typeof el.setSelectionRange === 'function') {
+              const len = el.value.length;
+              el.setSelectionRange(len, len);
+            }
+          }
+        }
+
+        if (autoScrollScope === 'main') {
+          const sc = document.getElementById('main-scroll');
+          if (sc) sc.scrollTop = sc.scrollHeight;
+        } else if (autoScrollScope === 'thread') {
+          const sc = document.getElementById('thread-scroll');
+          if (sc) sc.scrollTop = sc.scrollHeight;
+        }
+      }
+
+      function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(110, el.scrollHeight) + 'px';
+      }
+
+      function bindInputs() {
+        const mainInput = document.getElementById('main-input');
+        if (mainInput) {
+          autoResize(mainInput);
+          mainInput.addEventListener('input', (e) => {
+            state.mainDraft = e.target.value;
+            autoResize(e.target);
+            const btn = document.querySelector('[data-action="send-main"]');
+            if (btn) btn.disabled = !state.mainDraft.trim();
+          });
+          mainInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              sendMessage('main');
+            }
+          });
+        }
+
+        const threadInput = document.getElementById('thread-input');
+        if (threadInput) {
+          autoResize(threadInput);
+          threadInput.addEventListener('input', (e) => {
+            state.threadDraft = e.target.value;
+            autoResize(e.target);
+            const btn = document.querySelector('[data-action="send-thread"]');
+            if (btn) btn.disabled = !state.threadDraft.trim();
+          });
+          threadInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              sendMessage('thread');
+            }
+          });
+        }
+      }
+
+      document.getElementById('app').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) {
+          if (state.themeMenuOpen && !e.target.closest('.theme-popover')) {
+            state.themeMenuOpen = false;
+            render(false);
+          }
+          return;
+        }
+
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const val = btn.dataset.val;
+
+        switch (action) {
+          case 'select-chat': {
+            stopStreaming();
+            state.activeChatId = id;
+            state.mobileSidebarOpen = false;
+            state.themeMenuOpen = false;
+            if (id === 'c-focus') {
+              state.rightPanel = { mode: 'preview', messageId: 'm-f-a1' };
+              state.previewTab = 'preview';
+            } else if (id === 'c-pricing') {
+              state.rightPanel = { mode: 'thread', parentMessageId: 'm-p-a1' };
+            } else if (id === 'c-lisbon') {
+              state.rightPanel = { mode: 'thread', parentMessageId: 'm-l-a1' };
+            } else {
+              state.rightPanel = { mode: 'closed' };
+            }
+            render(false);
+            break;
+          }
+          case 'new-chat': {
+            stopStreaming();
+            const newChat = { id: nextId('c'), title: 'Untitled chat', group: 'Today' };
+            state.chats.unshift(newChat);
+            state.activeChatId = newChat.id;
+            state.rightPanel = { mode: 'closed' };
+            state.mobileSidebarOpen = false;
+            state.themeMenuOpen = false;
+            render(false);
+            const inp = document.getElementById('main-input');
+            if (inp) inp.focus();
+            break;
+          }
+          case 'open-thread': {
+            state.rightPanel = { mode: 'thread', parentMessageId: id };
+            render(false, 'thread');
+            break;
+          }
+          case 'open-preview': {
+            state.rightPanel = { mode: 'preview', messageId: id };
+            state.previewTab = 'preview';
+            render(false);
+            break;
+          }
+          case 'toggle-pinned': {
+            state.rightPanel =
+              state.rightPanel.mode === 'pinned' ? { mode: 'closed' } : { mode: 'pinned' };
+            render(false);
+            break;
+          }
+          case 'close-right': {
+            state.rightPanel = { mode: 'closed' };
+            render(false);
+            break;
+          }
+          case 'toggle-pin': {
+            const msg = state.messages.find((m) => m.id === id);
+            if (msg) {
+              msg.isPinned = !msg.isPinned;
+              render(false);
+            }
+            break;
+          }
+          case 'jump-msg': {
+            const msg = state.messages.find((m) => m.id === id);
+            if (msg) {
+              if (msg.parentId) {
+                state.rightPanel = { mode: 'thread', parentMessageId: msg.parentId };
+              }
+              triggerHighlight(msg.id);
+            }
+            break;
+          }
+          case 'summarize-thread': {
+            summarizeActiveThread();
+            break;
+          }
+          case 'publish-reply': {
+            publishReplyToMain(id);
+            break;
+          }
+          case 'set-mode': {
+            state.composerMode = val;
+            render(true);
+            break;
+          }
+          case 'send-main': {
+            sendMessage('main');
+            break;
+          }
+          case 'send-thread': {
+            sendMessage('thread');
+            break;
+          }
+          case 'stop-stream': {
+            stopStreaming();
+            render(false);
+            break;
+          }
+          case 'starter': {
+            const mode = btn.dataset.mode || 'chat';
+            const text = btn.dataset.text || '';
+            state.composerMode = mode;
+            sendMessage('main', text, mode);
+            break;
+          }
+          case 'toggle-theme-menu': {
+            state.themeMenuOpen = !state.themeMenuOpen;
+            render(false);
+            break;
+          }
+          case 'set-theme': {
+            applyTheme(val);
+            state.themeMenuOpen = false;
+            render(false);
+            break;
+          }
+          case 'reset-demo': {
+            stopStreaming();
+            state = createInitialState(state.themeId);
+            render(false);
+            break;
+          }
+          case 'preview-tab': {
+            state.previewTab = val;
+            render(false);
+            break;
+          }
+          case 'preview-vp': {
+            state.previewViewport = val;
+            render(false);
+            break;
+          }
+          case 'copy-code': {
+            const msg = state.messages.find((m) => m.id === id);
+            if (msg && msg.artifact) {
+              const codeText = msg.artifact.code;
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(codeText).catch(() => {});
+              } else {
+                const ta = document.createElement('textarea');
+                ta.value = codeText;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (_) {}
+                document.body.removeChild(ta);
+              }
+              state.copiedCode = true;
+              render(false);
+              setTimeout(() => {
+                state.copiedCode = false;
+                render(false);
+              }, 1600);
+            }
+            break;
+          }
+          case 'open-sidebar': {
+            state.mobileSidebarOpen = true;
+            render(false);
+            break;
+          }
+          case 'close-sidebar': {
+            state.mobileSidebarOpen = false;
+            render(false);
+            break;
+          }
+        }
+      });
+
+      render(false);
+    })();
+  </script>
+</body>
+</html>
